@@ -1,0 +1,100 @@
+{
+  "name": "johnny-bravo-sharepoint-cost-management",
+  "productName": "Johnny Bravo SharePoint Cost Management",
+  "version": "1.0.0",
+  "description": "Manage SharePoint Online, OneDrive, Teams and Microsoft 365 Groups storage and costs",
+  "main": "main.js",
+  "author": "John",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "demo": "electron . --demo",
+    "test": "node test.js",
+    "dist:mac": "electron-builder --mac dmg --arm64 --publish never",
+    "dist:win:x64": "electron-builder --win nsis portable --x64 --publish never",
+    "dist:win:arm64": "electron-builder --win nsis portable --arm64 --publish never"
+  },
+  "dependencies": {
+    "@azure/msal-node": "^3.0.0"
+  },
+  "devDependencies": {
+    "electron": "^44.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "nl.johnnybravo.spcostmanagement",
+    "productName": "Johnny Bravo SharePoint Cost Management",
+    "copyright": "Johnny Bravo SharePoint Cost Management",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "renderer/**",
+      "assets/**",
+      "package.json",
+      "!smoke.js",
+      "!test.js"
+    ],
+    "asar": true,
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.business",
+      "icon": "build/icon.png",
+      "minimumSystemVersion": "12.0",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist"
+    },
+    "dmg": {
+      "title": "Johnny Bravo SharePoint Cost Management",
+      "artifactName": "Johnny-Bravo-SharePoint-Cost-Management-${version}-${arch}.${ext}",
+      "contents": [
+        {
+          "x": 150,
+          "y": 190
+        },
+        {
+          "x": 390,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "window": {
+        "width": 540,
+        "height": 380
+      }
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Johnny Bravo SharePoint Cost Management",
+      "artifactName": "Johnny-Bravo-SharePoint-Cost-Management-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Johnny-Bravo-SharePoint-Cost-Management-Portable-${version}-${arch}.${ext}"
+    }
+  }
+}

@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<meta name="color-scheme" content="light dark">
+<title>Johnny Bravo SharePoint Cost Management</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="chrome">
+  <div class="titlebar">
+    <h1>Johnny Bravo SharePoint Cost Management</h1>
+    <div class="titletools">
+      <button id="connChip" class="net-chip" type="button" data-i18n-title="chip_title">
+        <span class="net-dot" aria-hidden="true"></span>
+        <span id="connLabel"></span>
+      </button>
+      <button id="updChip" class="net-chip upd" type="button" hidden>
+        <span class="net-dot" aria-hidden="true"></span>
+        <span id="updLabel"></span>
+      </button>
+      <select id="lang" class="lang" data-i18n-aria="language" data-i18n-title="language">
+        <option value="nl">Nederlands</option>
+        <option value="en">English</option>
+        <option value="de">Deutsch</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="transport">
+      <button id="playBtn" class="round play" type="button" data-i18n-aria="refresh" data-i18n-title="refresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11.3-6.8a1 1 0 0 0 0-1.72L9.5 4.34A1 1 0 0 0 8 5.2z"/></svg>
+      </button>
+      <button id="stopBtn" class="round stop" type="button" data-i18n-aria="stop" data-i18n-title="stop" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      </button>
+    </div>
+    <div class="field grow">
+      <label for="url" data-i18n="url_label"></label>
+      <input id="url" type="text" spellcheck="false" autocomplete="off" placeholder="https://contoso.sharepoint.com">
+      <p class="hint" id="urlHint"></p>
+    </div>
+    <div class="field">
+      <span class="label">&nbsp;</span>
+      <button id="connectBtn" class="btn" type="button"></button>
+    </div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <div class="segmented">
+      <label><input type="radio" name="tab" value="overview" checked><span data-i18n="tab_overview"></span></label>
+      <label><input type="radio" name="tab" value="storage"><span data-i18n="tab_storage"></span></label>
+      <label><input type="radio" name="tab" value="thresholds"><span data-i18n="tab_thresholds"></span></label>
+      <label><input type="radio" name="tab" value="cleanup"><span data-i18n="tab_cleanup"></span></label>
+      <label><input type="radio" name="tab" value="settings"><span data-i18n="tab_settings"></span></label>
+    </div>
+  </nav>
+
+  <div class="progress" id="progress" role="progressbar" data-i18n-aria="progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progressBar"></i></div>
+</header>
+
+<main>
+  <!-- ============ OVERZICHT ============ -->
+  <section class="panel" id="tab-overview">
+    <div class="empty big" id="ovEmpty"></div>
+    <div class="scroll" id="ovBody" hidden>
+      <div class="tiles">
+        <div class="tile wide">
+          <div class="tile-label" data-i18n="pool_title"></div>
+          <div class="tile-value" id="poolValue"></div>
+          <div class="meter" id="poolMeter"><i></i><b class="mk warn"></b><b class="mk crit"></b></div>
+          <div class="tile-sub" id="poolSub"></div>
+        </div>
+        <div class="tile">
+          <div class="tile-label" data-i18n="cost_title"></div>
+          <div class="tile-value" id="costValue"></div>
+          <div class="tile-sub" id="costSub"></div>
+        </div>
+        <div class="tile">
+          <div class="tile-label" data-i18n="clean_title"></div>
+          <div class="tile-value" id="cleanValue"></div>
+          <div class="tile-sub" id="cleanSub"></div>
+        </div>
+        <div class="tile">
+          <div class="tile-label" data-i18n="alerts_title"></div>
+          <div class="tile-value" id="alertValue"></div>
+          <div class="tile-sub" id="alertSub"></div>
+        </div>
+      </div>
+
+      <div class="cats" id="cats"></div>
+      <div class="stack" id="stack" aria-hidden="true"></div>
+
+      <div class="split">
+        <div class="card">
+          <h3 data-i18n="top_title"></h3>
+          <table class="mini"><tbody id="topRows"></tbody></table>
+        </div>
+        <div class="card">
+          <h3 data-i18n="alerts_list"></h3>
+          <ul class="alerts" id="alertList"></ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="trend_title"></h3>
+        <div class="trend" id="trend"></div>
+      </div>
+      <p class="notes" id="notes"></p>
+    </div>
+  </section>
+
+  <!-- ============ OPSLAG ============ -->
+  <section class="panel" id="tab-storage" hidden>
+    <div class="tablebar">
+      <input id="filter" type="search" data-i18n-placeholder="filter_placeholder" data-i18n-aria="filter_placeholder" spellcheck="false">
+      <div class="segmented small" id="catFilter">
+        <label><input type="radio" name="cat" value="all" checked><span data-i18n="cat_all"></span></label>
+        <label><input type="radio" name="cat" value="groups"><span data-i18n="cat_groups"></span></label>
+        <label><input type="radio" name="cat" value="teams"><span data-i18n="cat_teams"></span></label>
+        <label><input type="radio" name="cat" value="onedrive"><span data-i18n="cat_onedrive"></span></label>
+        <label><input type="radio" name="cat" value="sharepoint"><span data-i18n="cat_sharepoint"></span></label>
+      </div>
+      <label class="only-up"><input id="onlyAlerts" type="checkbox"> <span data-i18n="only_alerts"></span></label>
+      <span class="count" id="count"></span>
+      <button id="toCleanup" class="btn" type="button" data-i18n="to_cleanup" disabled></button>
+      <button id="exportSites" class="btn" type="button" data-i18n="export_csv" disabled></button>
+    </div>
+    <div class="tablewrap">
+      <table id="siteTable">
+        <thead>
+          <tr>
+            <th class="c-sel"><input id="selAll" type="checkbox" data-i18n-aria="select_all"></th>
+            <th data-key="level" class="sortable c-lvl"><button type="button" data-i18n="col_status"></button></th>
+            <th data-key="category" class="sortable c-cat"><button type="button" data-i18n="col_type"></button></th>
+            <th data-key="title" class="sortable c-title"><button type="button" data-i18n="col_title"></button></th>
+            <th data-key="url" class="sortable c-url"><button type="button" data-i18n="col_url"></button></th>
+            <th data-key="owner" class="sortable c-owner"><button type="button" data-i18n="col_owner"></button></th>
+            <th data-key="usedBytes" class="sortable c-num"><button type="button" data-i18n="col_used"></button></th>
+            <th data-key="quotaBytes" class="sortable c-num"><button type="button" data-i18n="col_quota"></button></th>
+            <th data-key="pct" class="sortable c-pct"><button type="button" data-i18n="col_pct"></button></th>
+            <th data-key="monthly" class="sortable c-num"><button type="button" data-i18n="col_cost"></button></th>
+            <th data-key="lastActivity" class="sortable c-date"><button type="button" data-i18n="col_activity"></button></th>
+            <th class="c-th"><span data-i18n="col_threshold"></span></th>
+          </tr>
+        </thead>
+        <tbody id="siteRows"></tbody>
+      </table>
+      <div class="empty" id="siteEmpty"></div>
+    </div>
+  </section>
+
+  <!-- ============ DREMPELS ============ -->
+  <section class="panel" id="tab-thresholds" hidden>
+    <div class="scroll form">
+      <div class="card">
+        <h3 data-i18n="th_pool"></h3>
+        <p class="hint" data-i18n="th_pool_hint"></p>
+        <div class="row">
+          <div class="field"><label for="thPoolWarn" data-i18n="warn_pct"></label><input id="thPoolWarn" class="num" type="number" min="0" max="100" step="1"></div>
+          <div class="field"><label for="thPoolCrit" data-i18n="crit_pct"></label><input id="thPoolCrit" class="num" type="number" min="0" max="100" step="1"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="th_types"></h3>
+        <p class="hint" data-i18n="th_types_hint"></p>
+        <table class="grid">
+          <thead><tr><th></th><th data-i18n="warn_pct"></th><th data-i18n="crit_pct"></th><th data-i18n="warn_gb"></th><th data-i18n="crit_gb"></th></tr></thead>
+          <tbody id="thTypes"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="th_sites"></h3>
+        <p class="hint" data-i18n="th_sites_hint"></p>
+        <table class="grid wide">
+          <thead><tr><th data-i18n="col_url"></th><th class="w130" data-i18n="warn_gb"></th><th class="w130" data-i18n="crit_gb"></th><th class="w130"></th></tr></thead>
+          <tbody id="thSites"></tbody>
+        </table>
+        <div class="row">
+          <div class="field grow"><label for="thNewUrl" data-i18n="col_url"></label><input id="thNewUrl" type="text" spellcheck="false" placeholder="https://contoso.sharepoint.com/sites/finance"></div>
+          <div class="field"><label for="thNewWarn" data-i18n="warn_gb"></label><input id="thNewWarn" class="num" type="number" min="0" step="1"></div>
+          <div class="field"><label for="thNewCrit" data-i18n="crit_gb"></label><input id="thNewCrit" class="num" type="number" min="0" step="1"></div>
+          <div class="field"><span class="label">&nbsp;</span><button id="thAdd" class="btn" type="button" data-i18n="add"></button></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="monitor_title"></h3>
+        <div class="row">
+          <div class="field"><label for="monInterval" data-i18n="mon_interval"></label>
+            <select id="monInterval" class="select">
+              <option value="0" data-i18n="mon_off"></option>
+              <option value="60">1 h</option>
+              <option value="240">4 h</option>
+              <option value="720">12 h</option>
+              <option value="1440">24 h</option>
+            </select>
+          </div>
+          <label class="check"><input id="monBackground" type="checkbox"> <span data-i18n="mon_background"></span></label>
+          <label class="check"><input id="monLogin" type="checkbox"> <span data-i18n="mon_login"></span></label>
+        </div>
+        <p class="hint" data-i18n="mon_hint"></p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="alert_channels"></h3>
+        <div class="row"><label class="check"><input id="alDesktop" type="checkbox"> <span data-i18n="al_desktop"></span></label></div>
+        <div class="row">
+          <label class="check"><input id="alEmail" type="checkbox"> <span data-i18n="al_email"></span></label>
+          <div class="field grow"><input id="alEmailTo" type="text" spellcheck="false" data-i18n-placeholder="al_email_ph"></div>
+        </div>
+        <div class="row">
+          <label class="check"><input id="alWebhook" type="checkbox"> <span data-i18n="al_webhook"></span></label>
+          <div class="field grow"><input id="alWebhookUrl" type="text" spellcheck="false" placeholder="https://…"></div>
+        </div>
+        <p class="hint" data-i18n="al_webhook_hint"></p>
+        <div class="row">
+          <div class="field"><label for="alRenotify" data-i18n="al_renotify"></label><input id="alRenotify" class="num" type="number" min="0" step="1"></div>
+          <div class="field"><span class="label">&nbsp;</span><button id="alTest" class="btn" type="button" data-i18n="al_test"></button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ OPSCHONEN ============ -->
+  <section class="panel" id="tab-cleanup" hidden>
+    <div class="controls clean">
+      <div class="field grow">
+        <label for="cleanSites" data-i18n="clean_sites"></label>
+        <input id="cleanSites" type="text" spellcheck="false" autocomplete="off" placeholder="https://contoso.sharepoint.com/sites/finance">
+      </div>
+      <div class="field"><label for="keep" data-i18n="keep_versions"></label><input id="keep" class="num" type="number" min="1" max="50000" step="1"></div>
+      <div class="field"><label for="olderThan" data-i18n="older_than"></label><input id="olderThan" class="num" type="number" min="0" step="1"></div>
+      <div class="field">
+        <span class="label" id="modeLabel" data-i18n="delete_mode"></span>
+        <div class="segmented" role="radiogroup" aria-labelledby="modeLabel">
+          <label><input type="radio" name="mode" value="recycle" checked><span data-i18n="mode_recycle"></span></label>
+          <label><input type="radio" name="mode" value="delete"><span data-i18n="mode_delete"></span></label>
+        </div>
+      </div>
+    </div>
+    <div class="tablebar">
+      <div class="segmented small">
+        <label><input type="radio" name="sub" value="versions" checked><span data-i18n="sub_versions"></span></label>
+        <label><input type="radio" name="sub" value="libraries"><span data-i18n="sub_libraries"></span></label>
+      </div>
+      <span class="count" id="cleanSummary"></span>
+      <button id="libBtn" class="btn" type="button" data-i18n="load_libraries"></button>
+      <button id="scanBtn" class="btn primary" type="button" data-i18n="scan"></button>
+      <button id="delBtn" class="btn danger" type="button" data-i18n="delete_selected" disabled></button>
+      <button id="exportScan" class="btn" type="button" data-i18n="export_csv" disabled></button>
+    </div>
+
+    <div class="tablewrap" id="verWrap">
+      <table id="verTable">
+        <thead>
+          <tr>
+            <th class="c-sel"><input id="verAll" type="checkbox" data-i18n-aria="select_all"></th>
+            <th data-key="library" class="sortable c-lib"><button type="button" data-i18n="col_library"></button></th>
+            <th data-key="path" class="sortable c-file"><button type="button" data-i18n="col_file"></button></th>
+            <th data-key="size" class="sortable c-num"><button type="button" data-i18n="col_size"></button></th>
+            <th data-key="versionCount" class="sortable c-num"><button type="button" data-i18n="col_versions"></button></th>
+            <th data-key="versionBytes" class="sortable c-num"><button type="button" data-i18n="col_version_size"></button></th>
+            <th data-key="removeCount" class="sortable c-num"><button type="button" data-i18n="col_remove"></button></th>
+            <th data-key="removeBytes" class="sortable c-num"><button type="button" data-i18n="col_freed"></button></th>
+            <th class="c-note"><span data-i18n="col_note"></span></th>
+          </tr>
+        </thead>
+        <tbody id="verRows"></tbody>
+      </table>
+      <div class="empty" id="verEmpty"></div>
+    </div>
+
+    <div class="tablewrap" id="libWrap" hidden>
+      <table id="libTable">
+        <thead>
+          <tr>
+            <th class="c-sel"><input id="libAll" type="checkbox" data-i18n-aria="select_all"></th>
+            <th class="c-site"><span data-i18n="col_site"></span></th>
+            <th class="c-lib"><span data-i18n="col_library"></span></th>
+            <th class="c-num"><span data-i18n="col_files"></span></th>
+            <th class="c-num"><span data-i18n="col_total"></span></th>
+            <th class="c-num"><span data-i18n="col_overhead"></span></th>
+            <th class="c-num"><span data-i18n="col_versioning"></span></th>
+            <th class="c-num"><span data-i18n="col_major_limit"></span></th>
+            <th class="c-num"><span data-i18n="col_minor_limit"></span></th>
+          </tr>
+        </thead>
+        <tbody id="libRows"></tbody>
+      </table>
+      <div class="empty" id="libEmpty"></div>
+      <div class="libbar">
+        <div class="field"><label for="newLimit" data-i18n="new_limit"></label><input id="newLimit" class="num" type="number" min="1" max="50000" step="1" value="100"></div>
+        <label class="check"><input id="newMinor" type="checkbox"> <span data-i18n="limit_minor_too"></span></label>
+        <button id="applyLimit" class="btn" type="button" data-i18n="apply_limit" disabled></button>
+        <p class="hint grow" data-i18n="limit_hint"></p>
+      </div>
+      <div class="bins" id="bins"></div>
+    </div>
+  </section>
+
+  <!-- ============ INSTELLINGEN ============ -->
+  <section class="panel" id="tab-settings" hidden>
+    <div class="scroll form">
+      <div class="card">
+        <h3 data-i18n="set_conn"></h3>
+        <div class="row">
+          <div class="field grow"><label for="clientId" data-i18n="client_id"></label><input id="clientId" type="text" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000"></div>
+          <div class="field grow"><label for="tenantId" data-i18n="tenant_id"></label><input id="tenantId" type="text" spellcheck="false" placeholder="contoso.onmicrosoft.com"></div>
+        </div>
+        <p class="hint" data-i18n="client_hint"></p>
+        <ol class="steps" id="regSteps"></ol>
+        <p class="hint" id="account"></p>
+      </div>
+      <div class="card">
+        <h3 data-i18n="set_cost"></h3>
+        <div class="row">
+          <div class="field"><label for="price" data-i18n="price_gb"></label><input id="price" class="num" type="number" min="0" step="0.01"></div>
+          <div class="field"><label for="currency" data-i18n="currency"></label>
+            <select id="currency" class="select"><option>EUR</option><option>USD</option><option>GBP</option><option>CHF</option></select>
+          </div>
+          <div class="field"><label for="licenses" data-i18n="licenses"></label><input id="licenses" class="num" type="number" min="0" step="1"></div>
+          <div class="field"><label for="poolOverride" data-i18n="pool_override"></label><input id="poolOverride" class="num" type="number" min="0" step="1"></div>
+          <div class="field"><label for="odPrice" data-i18n="od_price"></label><input id="odPrice" class="num" type="number" min="0" step="0.01"></div>
+        </div>
+        <p class="hint" data-i18n="cost_hint"></p>
+      </div>
+      <div class="card">
+        <h3 data-i18n="set_app"></h3>
+        <div class="row">
+          <p class="hint" id="versionText"></p>
+          <button id="checkUpd" class="btn" type="button" data-i18n="check_updates"></button>
+          <button id="signOut" class="btn" type="button" data-i18n="sign_out"></button>
+        </div>
+        <p class="hint" data-i18n="demo_hint"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="statusbar">
+  <span id="status" role="status" aria-live="polite"></span>
+</footer>
+
+<dialog id="modal" class="modal">
+  <form method="dialog" id="modalForm">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody"></div>
+    <div class="modal-actions">
+      <button value="cancel" class="btn" type="submit" id="modalCancel"></button>
+      <button value="ok" class="btn primary" type="submit" id="modalOk"></button>
+    </div>
+  </form>
+</dialog>
+
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
