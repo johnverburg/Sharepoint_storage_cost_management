@@ -83,6 +83,8 @@ jobs:
 
   publish:
     needs: [test, mac, windows]
+    # publish what was built, even if one platform failed (rerun the workflow later to add it)
+    if: always() && needs.test.outputs.build == 'true' && (needs.mac.result == 'success' || needs.windows.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
