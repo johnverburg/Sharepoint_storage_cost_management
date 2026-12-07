@@ -153,12 +153,14 @@ land in `release\`.
 
 Releases are built by GitHub Actions (`.github/workflows/release.yml`):
 
-1. Raise `version` in `package.json` (for example `npm version 1.1.0 --no-git-tag-version`) and
-   commit.
-2. Tag and push: `git tag v1.1.0 && git push origin main v1.1.0`.
-3. The workflow runs the tests, builds the macOS DMG (on an Apple Silicon runner) and the Windows
-   x64 and ARM64 installers and portable executables, writes `SHA256SUMS.txt` and publishes the
-   release. The tag must match the version in `package.json`.
+1. Raise `version` in `package.json` (for example `npm version 1.1.0 --no-git-tag-version`),
+   commit and push to `main`.
+2. The workflow runs the tests and, because there is no release for that version yet, builds the
+   macOS DMG (on an Apple Silicon runner) and the Windows x64 and ARM64 installers and portable
+   executables, writes `SHA256SUMS.txt` and publishes release `v<version>`.
+
+Pushes that don't change the version build nothing. To rebuild an existing version, run the
+workflow by hand (Actions > Release > Run workflow) or push the tag `v<version>`.
 
 The app reads the version from the file names, so keep them as the build produces them.
 

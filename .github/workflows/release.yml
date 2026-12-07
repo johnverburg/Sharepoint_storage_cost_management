@@ -1,10 +1,13 @@
 # Builds the macOS (Apple Silicon) DMG and the Windows x64 and ARM64 installers and portable
-# executables, and publishes them as a GitHub release when a tag v<version> is pushed.
-# The app's update function reads these releases.
+# executables, and publishes them as GitHub release v<version> (version from package.json).
+# Runs on every push to main, but only builds when that version has no release yet; so raising
+# "version" in package.json and pushing is enough to publish. The app's update function reads
+# these releases. A pushed tag v<version> or a manual run rebuilds and replaces the files.
 name: Release
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
@@ -14,20 +17,38 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
-      - name: Tag matches package.json version
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Version and whether to build
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           V=$(node -p "require('./package.json').version")
-          [ "v$V" = "${GITHUB_REF_NAME}" ] || { echo "Tag ${GITHUB_REF_NAME} does not match package.json version $V"; exit 1; }
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            [ "v$V" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match package.json version $V"; exit 1; }
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          elif gh release view "v$V" >/dev/null 2>&1; then
+            echo "Release v$V already exists; nothing to build."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
 
   mac:
     needs: test
+    if: needs.test.outputs.build == 'true'
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
@@ -44,6 +65,7 @@ jobs:
 
   windows:
     needs: test
+    if: needs.test.outputs.build == 'true'
     runs-on: windows-latest
     strategy:
       matrix:
@@ -60,8 +82,7 @@ jobs:
           path: release/*.exe
 
   publish:
-    needs: [mac, windows]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, mac, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -73,9 +94,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          V: ${{ needs.test.outputs.version }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          if gh release view "v$V" >/dev/null 2>&1; then
+            gh release upload "v$V" dist/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --title "Johnny Bravo SharePoint Cost Management ${GITHUB_REF_NAME#v}" --generate-notes
+            gh release create "v$V" dist/* --target "$GITHUB_SHA" --title "Johnny Bravo SharePoint Cost Management $V" --generate-notes
           fi
