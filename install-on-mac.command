@@ -3,6 +3,7 @@
 # An app you build yourself gets no quarantine flag, so it opens without a Gatekeeper prompt.
 set -euo pipefail
 cd "$(dirname "$0")"
+ADHOC=""
 
 APP_NAME="Johnny Bravo SharePoint Cost Management"
 if [ "$(uname -m)" != "arm64" ]; then
@@ -23,11 +24,11 @@ if security find-identity -v -p codesigning 2>/dev/null | grep -q "Developer ID 
   echo "==> Developer ID certificate found: signing the app with it"
 else
   echo "==> No Developer ID certificate found: ad-hoc signing the app (fine for this Mac)"
-  export CSC_IDENTITY_AUTO_DISCOVERY=false
+  ADHOC="-c.mac.identity=-"
 fi
 
 echo "==> Building app and DMG"
-npm run dist:mac
+npm run dist:mac -- ${ADHOC:-}
 
 APP="release/mac-arm64/$APP_NAME.app"
 echo "==> Verifying signature"
