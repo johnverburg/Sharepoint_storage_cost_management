@@ -24,7 +24,7 @@ if security find-identity -v -p codesigning 2>/dev/null | grep -q "Developer ID 
   echo "==> Developer ID certificate found: signing the app with it"
 else
   echo "==> No Developer ID certificate found: ad-hoc signing the app (fine for this Mac)"
-  ADHOC="-c.mac.identity=-"
+  ADHOC="-c.mac.identity=- -c.mac.hardenedRuntime=false"
 fi
 
 echo "==> Building app and DMG"
