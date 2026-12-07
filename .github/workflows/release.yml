@@ -55,7 +55,9 @@ jobs:
       - run: npm ci
       - run: npm run dist:win:${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
-        with: { name: win-${{ matrix.arch }}, path: release/*.exe }
+        with:
+          name: win-${{ matrix.arch }}
+          path: release/*.exe
 
   publish:
     needs: [mac, windows]
