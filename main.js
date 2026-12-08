@@ -11,10 +11,10 @@ const alerts = require('./lib/alerts');
 const updater = require('./lib/updater');
 const demo = require('./lib/demo');
 
-const APP_NAME = 'Johnny Bravo SharePoint Cost Management';
+const APP_NAME = 'stack42 SharePoint Cost Management';
 app.setName(APP_NAME);
 if (process.env.JB_USERDATA) app.setPath('userData', process.env.JB_USERDATA);
-if (process.platform === 'win32') app.setAppUserModelId('nl.johnnybravo.spcostmanagement');
+if (process.platform === 'win32') app.setAppUserModelId('nl.stack42.spcostmanagement');
 nativeTheme.themeSource = 'system';
 
 const isMac = process.platform === 'darwin';
@@ -58,7 +58,7 @@ function makeClient() {
   if (isDemo) return demo.createDemoClient();
   return createClient({
     fetchImpl,
-    userAgent: `NONISV|JohnnyBravo|SPCostManagement/${app.getVersion()}`,
+    userAgent: `NONISV|stack42|SPCostManagement/${app.getVersion()}`,
     // during automatic checks never open a browser: a missing sign-in just makes the check fail
     getToken: (url, o) => auth.getToken(url, { ...o, interactive: !silentRun }),
     log,
@@ -417,7 +417,7 @@ async function promptUpdate() {
   installing = true;
   try {
     const res = await updater.downloadAndInstall(info, {
-      userAgent: `JohnnyBravoSPCost/${app.getVersion()}`,
+      userAgent: `stack42SPCost/${app.getVersion()}`,
       onStage: (stage) => send('update:progress', { stage }),
       onProgress: (done, total) => send('update:progress', { stage: 'download', done, total }),
     });
@@ -466,7 +466,21 @@ ipcMain.handle('lang:set', async (_e, next) => {
 
 app.on('second-instance', showWindow);
 
+/** The app used to be called "Johnny Bravo SharePoint Cost Management": carry its settings over once. */
+function migrateOldSettings() {
+  try {
+    const oldDir = path.join(app.getPath('appData'), 'Johnny Bravo SharePoint Cost Management');
+    const newDir = app.getPath('userData');
+    if (!fs.existsSync(oldDir) || fs.existsSync(path.join(newDir, 'settings.json'))) return;
+    fs.mkdirSync(newDir, { recursive: true });
+    for (const f of ['settings.json', 'history.json', 'alert-state.json']) {
+      if (fs.existsSync(path.join(oldDir, f))) fs.copyFileSync(path.join(oldDir, f), path.join(newDir, f));
+    }
+  } catch (err) { log('migrate: ' + err.message); }
+}
+
 app.whenReady().then(async () => {
+  if (!process.env.JB_USERDATA) migrateOldSettings();
   store = new Store(app.getPath('userData'));
   auth = new Auth({
     cacheFile: path.join(app.getPath('userData'), 'token-cache.bin'),
@@ -475,7 +489,7 @@ app.whenReady().then(async () => {
     log,
   });
   setupEngine();
-  app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: 'Johnny Bravo' });
+  app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: 'stack42' });
 
   // silently restore an earlier sign-in for the saved URL
   const s = settings();
