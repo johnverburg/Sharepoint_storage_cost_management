@@ -176,10 +176,10 @@ test('updater picks the asset for the platform', () => {
   const rel = {
     tag_name: 'v1.2.0', html_url: 'https://github.com/x/releases/v1.2.0', body: 'notes',
     assets: [
-      { name: 'stack42-SharePoint-Cost-Management-1.2.0-arm64.dmg', browser_download_url: 'u1', digest: 'sha256:aa' },
-      { name: 'stack42-SharePoint-Cost-Management-Setup-1.2.0-x64.exe', browser_download_url: 'u2' },
-      { name: 'stack42-SharePoint-Cost-Management-Setup-1.2.0-arm64.exe', browser_download_url: 'u3' },
-      { name: 'stack42-SharePoint-Cost-Management-Portable-1.2.0-x64.exe', browser_download_url: 'u4' },
+      { name: 'Johnny-Bravo-SharePoint-Cost-Management-1.2.0-arm64.dmg', browser_download_url: 'u1', digest: 'sha256:aa' },
+      { name: 'Johnny-Bravo-SharePoint-Cost-Management-Setup-1.2.0-x64.exe', browser_download_url: 'u2' },
+      { name: 'Johnny-Bravo-SharePoint-Cost-Management-Setup-1.2.0-arm64.exe', browser_download_url: 'u3' },
+      { name: 'Johnny-Bravo-SharePoint-Cost-Management-Portable-1.2.0-x64.exe', browser_download_url: 'u4' },
       { name: 'SHA256SUMS.txt', browser_download_url: 'u5' },
     ],
   };

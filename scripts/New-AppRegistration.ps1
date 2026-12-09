@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Creates the Microsoft Entra ID app registration for stack42 SharePoint Cost Management.
+  Creates the Microsoft Entra ID app registration for Johnny Bravo SharePoint Cost Management.
 
 .DESCRIPTION
   - Public client (desktop app) with redirect URI http://localhost, single tenant.
@@ -32,7 +32,7 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $true)][string]$TenantId,
-  [string]$DisplayName = 'stack42 SharePoint Cost Management',
+  [string]$DisplayName = 'Johnny Bravo SharePoint Cost Management',
   [string[]]$AssignTo,
   [switch]$NoMail
 )

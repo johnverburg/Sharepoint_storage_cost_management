@@ -1,11 +1,11 @@
 #!/bin/bash
-# Builds stack42 SharePoint Cost Management on this Mac (Apple Silicon) and installs it in /Applications.
+# Builds Johnny Bravo SharePoint Cost Management on this Mac (Apple Silicon) and installs it in /Applications.
 # An app you build yourself gets no quarantine flag, so it opens without a Gatekeeper prompt.
 set -euo pipefail
 cd "$(dirname "$0")"
 ADHOC=""
 
-APP_NAME="stack42 SharePoint Cost Management"
+APP_NAME="Johnny Bravo SharePoint Cost Management"
 if [ "$(uname -m)" != "arm64" ]; then
   echo "This script is meant for a Mac with Apple Silicon (M-series chip)."; exit 1
 fi

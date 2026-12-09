@@ -11,10 +11,10 @@ const alerts = require('./lib/alerts');
 const updater = require('./lib/updater');
 const demo = require('./lib/demo');
 
-const APP_NAME = 'stack42 SharePoint Cost Management';
+const APP_NAME = 'Johnny Bravo SharePoint Cost Management';
 app.setName(APP_NAME);
 if (process.env.JB_USERDATA) app.setPath('userData', process.env.JB_USERDATA);
-if (process.platform === 'win32') app.setAppUserModelId('nl.stack42.spcostmanagement');
+if (process.platform === 'win32') app.setAppUserModelId('nl.johnnybravo.spcostmanagement');
 nativeTheme.themeSource = 'system';
 
 const isMac = process.platform === 'darwin';
@@ -58,7 +58,7 @@ function makeClient() {
   if (isDemo) return demo.createDemoClient();
   return createClient({
     fetchImpl,
-    userAgent: `NONISV|stack42|SPCostManagement/${app.getVersion()}`,
+    userAgent: `NONISV|JohnnyBravo|SPCostManagement/${app.getVersion()}`,
     // during automatic checks never open a browser: a missing sign-in just makes the check fail
     getToken: (url, o) => auth.getToken(url, { ...o, interactive: !silentRun }),
     log,
@@ -417,7 +417,7 @@ async function promptUpdate() {
   installing = true;
   try {
     const res = await updater.downloadAndInstall(info, {
-      userAgent: `stack42SPCost/${app.getVersion()}`,
+      userAgent: `JohnnyBravoSPCost/${app.getVersion()}`,
       onStage: (stage) => send('update:progress', { stage }),
       onProgress: (done, total) => send('update:progress', { stage: 'download', done, total }),
     });
@@ -466,16 +466,25 @@ ipcMain.handle('lang:set', async (_e, next) => {
 
 app.on('second-instance', showWindow);
 
-/** The app used to be called "Johnny Bravo SharePoint Cost Management": carry its settings over once. */
+/**
+ * Version 1.1.0 was called "stack42 SharePoint Cost Management" (other settings folder). If that
+ * folder holds newer settings than ours, take them over once.
+ */
 function migrateOldSettings() {
   try {
-    const oldDir = path.join(app.getPath('appData'), 'Johnny Bravo SharePoint Cost Management');
+    const oldDir = path.join(app.getPath('appData'), 'stack42 SharePoint Cost Management');
     const newDir = app.getPath('userData');
-    if (!fs.existsSync(oldDir) || fs.existsSync(path.join(newDir, 'settings.json'))) return;
+    const marker = path.join(newDir, 'migrated-from-stack42');
+    const oldSettings = path.join(oldDir, 'settings.json');
+    const newSettings = path.join(newDir, 'settings.json');
+    if (!fs.existsSync(oldSettings) || fs.existsSync(marker)) return;
     fs.mkdirSync(newDir, { recursive: true });
-    for (const f of ['settings.json', 'history.json', 'alert-state.json']) {
-      if (fs.existsSync(path.join(oldDir, f))) fs.copyFileSync(path.join(oldDir, f), path.join(newDir, f));
+    if (!fs.existsSync(newSettings) || fs.statSync(oldSettings).mtimeMs > fs.statSync(newSettings).mtimeMs) {
+      for (const f of ['settings.json', 'history.json', 'alert-state.json']) {
+        if (fs.existsSync(path.join(oldDir, f))) fs.copyFileSync(path.join(oldDir, f), path.join(newDir, f));
+      }
     }
+    fs.writeFileSync(marker, new Date().toISOString());
   } catch (err) { log('migrate: ' + err.message); }
 }
 
@@ -489,7 +498,7 @@ app.whenReady().then(async () => {
     log,
   });
   setupEngine();
-  app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: 'stack42' });
+  app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: 'Johnny Bravo' });
 
   // silently restore an earlier sign-in for the saved URL
   const s = settings();

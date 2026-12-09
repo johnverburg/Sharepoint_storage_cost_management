@@ -1,4 +1,4 @@
-# stack42 SharePoint Cost Management
+# Johnny Bravo SharePoint Cost Management
 
 A desktop app for macOS (Apple Silicon) and Windows (x64 and ARM64) that shows where your
 Microsoft 365 storage goes and helps you keep its cost down. It covers all storage that lives in
@@ -111,9 +111,9 @@ Download from the [latest release](../../releases/latest):
 
 | System | File |
 | --- | --- |
-| macOS 12 or later, Apple Silicon | `stack42-SharePoint-Cost-Management-<version>-arm64.dmg` |
-| Windows 10/11, Server 2016/2019/2022/2025, x64 | `stack42-SharePoint-Cost-Management-Setup-<version>-x64.exe` (installer) or `…-Portable-<version>-x64.exe` (no installation) |
-| Windows 11 on ARM (and Server 2025 on ARM) | `stack42-SharePoint-Cost-Management-Setup-<version>-arm64.exe` or `…-Portable-<version>-arm64.exe` |
+| macOS 12 or later, Apple Silicon | `Johnny-Bravo-SharePoint-Cost-Management-<version>-arm64.dmg` |
+| Windows 10/11, Server 2016/2019/2022/2025, x64 | `Johnny-Bravo-SharePoint-Cost-Management-Setup-<version>-x64.exe` (installer) or `…-Portable-<version>-x64.exe` (no installation) |
+| Windows 11 on ARM (and Server 2025 on ARM) | `Johnny-Bravo-SharePoint-Cost-Management-Setup-<version>-arm64.exe` or `…-Portable-<version>-arm64.exe` |
 
 - **macOS**: open the DMG and drag the app to Applications. The build is ad-hoc signed, not
   notarized: on first launch go to **System Settings > Privacy & Security** and click
@@ -121,7 +121,7 @@ Download from the [latest release](../../releases/latest):
 - **Windows installer**: per user (no admin rights needed) or for all users. The builds are not
   code-signed, so SmartScreen may ask: **More info > Run anyway**.
 - **Windows portable**: one .exe, nothing is installed; settings are kept in
-  `%APPDATA%\stack42 SharePoint Cost Management`.
+  `%APPDATA%\Johnny Bravo SharePoint Cost Management`.
 
 Windows Server 2016 needs the latest cumulative update. Windows Server Core is not supported
 (the app needs the desktop experience).
@@ -146,7 +146,7 @@ land in `release\`.
 - **Jamf Pro (Mac)**: package the app from `release/mac-arm64` with Jamf Composer (target
   /Applications) and deploy it through a policy; software installed by Jamf gets no quarantine flag.
 - **Intune (Windows)**: wrap the Setup .exe as a Win32 app (silent install: `/S`; add `/allusers`
-  for a per-machine install; uninstall: `"%LOCALAPPDATA%\Programs\stack42-sharepoint-cost-management\Uninstall stack42 SharePoint Cost Management.exe" /S`).
+  for a per-machine install; uninstall: `"%LOCALAPPDATA%\Programs\johnny-bravo-sharepoint-cost-management\Uninstall Johnny Bravo SharePoint Cost Management.exe" /S`).
 
 ## Publishing a release (for the update function)
 
@@ -163,12 +163,13 @@ workflow by hand (Actions > Release > Run workflow) or push the tag `v<version>`
 
 The app reads the version from the file names, so keep them as the build produces them.
 
-## Renamed from Johnny Bravo
+## Version 1.1.0 (stack42)
 
-Up to version 1.0.1 the app was called Johnny Bravo SharePoint Cost Management. Version 1.1.0 is
-a new app name and ID, so it installs next to the old one: remove the old app (macOS: drag it to
-the Trash; Windows: uninstall it in Settings > Apps). Settings, thresholds and history are carried
-over on first start; you sign in once more.
+Version 1.1.0 was published as stack42 SharePoint Cost Management, with its own app ID, so it
+installs next to this app. From 1.1.1 the app is Johnny Bravo SharePoint Cost Management again:
+remove the stack42 app (macOS: drag it to the Trash; Windows: uninstall it in Settings > Apps).
+Settings, thresholds and history from the stack42 app are taken over on first start when they are
+newer; you may need to sign in once more.
 
 ## Development
 
@@ -196,8 +197,8 @@ npm run dist:win:x64 / dist:win:arm64   # Windows installer + portable (on Windo
 | `scripts/New-AppRegistration.ps1` | Creates the Entra ID app registration |
 
 Settings, history and the encrypted token cache are stored in the app's user-data folder
-(`~/Library/Application Support/stack42 SharePoint Cost Management` on macOS,
-`%APPDATA%\stack42 SharePoint Cost Management` on Windows). Nothing is sent anywhere except to
+(`~/Library/Application Support/Johnny Bravo SharePoint Cost Management` on macOS,
+`%APPDATA%\Johnny Bravo SharePoint Cost Management` on Windows). Nothing is sent anywhere except to
 Microsoft 365, your webhook (if set) and GitHub (update check).
 
 Built with Electron 44, MSAL Node and electron-builder.
