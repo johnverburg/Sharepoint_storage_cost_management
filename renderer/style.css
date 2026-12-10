@@ -346,3 +346,15 @@ dialog.modal .field { margin-bottom: 10px; }
 #libTable .c-num { width: 120px; }
 #thSites th:not(:first-child), #thSites td:not(:first-child) { width: 130px; }
 table.grid th.w130 { width: 130px; }
+
+#diagCard { margin-top: 12px; }
+ul.diag { list-style: none; margin: 0 0 10px; padding: 0; }
+ul.diag li { display: grid; grid-template-columns: 16px 240px 1fr; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+ul.diag li .ic { font-weight: 700; }
+ul.diag li.ok .ic { color: var(--up); }
+ul.diag li.bad .ic { color: var(--down); }
+ul.diag li .m { color: var(--muted); overflow-wrap: anywhere; user-select: text; }
+.empty .diagbox { text-align: left; margin: 16px auto 0; max-width: 760px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.empty .diagbox h3 { margin: 0 0 8px; font-size: 13px; }
+.empty .diagbox .btn { margin-top: 4px; }
+td.c-url .muted { font-family: var(--font); }

@@ -59,6 +59,19 @@ Usage reports can be up to 48 hours old and show hashed names if “Display conc
 and site names in all reports” is on (Microsoft 365 admin centre > Settings > Org settings >
 Reports).
 
+### No data or codes instead of names
+
+The Overview shows a **Data sources** card with, per source, how many items it returned or the
+error it gave; **Copy details** puts that on the clipboard.
+
+- *All sites (admin API)* or *Admin centre site list* fails with 401/403: the signed-in account is
+  not a SharePoint Administrator, or the app has no consent for SharePoint `AllSites.FullControl`.
+  The app then uses the usage reports.
+- Sites called *Concealed site 1A2B3C4D*: the usage reports hide names. Turn off
+  “Display concealed user, group, and site names in all reports” in the Microsoft 365 admin centre
+  (Settings > Org settings > Reports), or sign in with a SharePoint Administrator. The totals and
+  cost are correct either way; names the account can find through search are filled in.
+
 ### How cost is calculated
 
 SharePoint storage is a pool for the whole tenant: **1 TB + 10 GB per licence**, plus any

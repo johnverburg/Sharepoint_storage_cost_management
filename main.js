@@ -77,7 +77,7 @@ function setupEngine() {
 }
 
 function errOut(err) {
-  return { ok: false, code: err.code || (err.status === 403 ? 'forbidden' : 'unknown'), status: err.status || null, error: String((err && err.message) || err).slice(0, 500), notes: err.notes || null };
+  return { ok: false, code: err.code || (err.status === 403 ? 'forbidden' : 'unknown'), status: err.status || null, error: String((err && err.message) || err).slice(0, 500), notes: err.notes || null, diag: err.diag || null };
 }
 
 async function runOp(kind, fn) {

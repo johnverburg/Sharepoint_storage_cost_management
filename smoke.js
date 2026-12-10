@@ -22,7 +22,7 @@ module.exports = function smoke(win) {
       await until(`!!document.querySelector('#cats .cat')`);
       await shot('1-overview');
       await tab('storage'); await shot('2-storage');
-      await js(`document.querySelector('#siteRows tr:nth-child(1) input').click(); document.querySelector('#siteRows tr:nth-child(2) input').click(); document.getElementById('toCleanup').click()`);
+      await js(`[...document.querySelectorAll('#siteRows input:not(:disabled)')].slice(0, 2).forEach((i) => i.click()); document.getElementById('toCleanup').click()`);
       await js(`document.getElementById('scanBtn').click()`);
       await until(`!document.body.classList.contains('busy') && document.getElementById('verRows').children.length > 0`, 60000);
       await shot('3-cleanup-versions');

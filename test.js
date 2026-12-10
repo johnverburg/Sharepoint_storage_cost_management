@@ -47,7 +47,7 @@ test('parseTenantUrl accepts root, admin, my and site URLs', () => {
 });
 test('scopesFor picks Graph or the SharePoint host', () => {
   assert.ok(scopesFor('https://graph.microsoft.com/v1.0/me').includes('Reports.Read.All'));
-  assert.deepStrictEqual(scopesFor('https://x-admin.sharepoint.com/_api/x'), ['https://x-admin.sharepoint.com/AllSites.FullControl']);
+  assert.deepStrictEqual(scopesFor('https://x-admin.sharepoint.com/_api/x'), ['https://x-admin.sharepoint.com/.default']);
 });
 
 /* ---------- rules ---------- */
@@ -291,6 +291,41 @@ test('engine: falls back to reports without admin rights', async () => {
   assert.strictEqual(inv.totals.byCat.groups.count, 1);
   assert.strictEqual(inv.totals.byCat.onedrive.usedBytes, 536870912);
   assert.strictEqual(inv.totals.poolBytes, 3 * GB);
+});
+
+test('engine: concealed reports still give totals, names come from site search', async () => {
+  const csv = 'Report Refresh Date,Site Id,Site URL,Owner Display Name,Is Deleted,Last Activity Date,File Count,Storage Used (Byte),Storage Allocated (Byte),Root Web Template,Owner Principal Name\n'
+    + '2026-12-06,aaaaaaaa-0000-0000-0000-000000000001,,,False,2026-12-01,10,1073741824,27487790694400,Group,\n'
+    + '2026-12-06,aaaaaaaa-0000-0000-0000-000000000002,,,False,2026-11-01,5,2147483648,27487790694400,Team Site,\n';
+  const odCsv = 'Report Refresh Date,Site URL,Owner Display Name,Is Deleted,Last Activity Date,File Count,Active File Count,Storage Used (Byte),Storage Allocated (Byte),Owner Principal Name\n'
+    + '2026-12-06,,,False,2026-12-01,3,1,536870912,1099511627776,8F3A2C11D0E94B7A\n'
+    + '2026-12-06,,,False,2026-12-01,3,1,536870912,1099511627776,1B2C3D4E5F60718A\n';
+  const client = createClient({
+    getToken: async () => 't',
+    fetchImpl: async (url) => {
+      if (/x-admin/.test(url)) return fakeRes(403, { error: { message: 'Access denied. You do not have permission' } });
+      if (/beta\/reports/.test(url)) return fakeRes(400, { error: { message: 'no json' } });
+      if (/getSharePointSiteUsageDetail/.test(url)) return fakeRes(200, csv);
+      if (/getOneDriveUsageAccountDetail/.test(url)) return fakeRes(200, odCsv);
+      if (/\/sites\?search/.test(url)) return fakeRes(200, { value: [{ id: 'x.sharepoint.com,aaaaaaaa-0000-0000-0000-000000000002,bbbb', webUrl: 'https://x.sharepoint.com/sites/intranet', displayName: 'Intranet' }] });
+      if (/\/groups/.test(url)) return fakeRes(200, { value: [] });
+      return fakeRes(404, '');
+    },
+  });
+  const e = new Engine({ client, settings: () => rules.mergeSettings({}) });
+  const inv = await e.refresh(parseTenantUrl('https://x.sharepoint.com'));
+  assert.strictEqual(inv.sites.length, 4);
+  assert.strictEqual(inv.totals.poolBytes, 3 * GB);
+  assert.strictEqual(inv.totals.byCat.onedrive.count, 2);
+  const named = inv.sites.find((s) => s.url === 'https://x.sharepoint.com/sites/intranet');
+  assert.ok(named && named.title === 'Intranet' && !named.concealed);
+  assert.ok(inv.sites.find((s) => s.concealed && s.category === 'groups').title.startsWith('#'));
+  assert.ok(inv.notes.some((n) => n.what === 'reports_concealed'));
+  const d = Object.fromEntries(inv.diag.map((x) => [x.id, x]));
+  assert.strictEqual(d.admin_sites.ok, false);
+  assert.strictEqual(d.admin_sites.status, 403);
+  assert.strictEqual(d.report_sites.count, 2);
+  assert.strictEqual(d.site_search.count, 1);
 });
 
 (async () => {

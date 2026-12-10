@@ -255,6 +255,7 @@ el.stop.addEventListener('click', () => jb.stop());
 el.connChip.addEventListener('click', () => (connected() ? refresh() : el.url.focus()));
 el.updChip.addEventListener('click', () => jb.updatePrompt());
 el.lang.addEventListener('change', () => setLanguage(el.lang.value));
+$('diagCopy').addEventListener('click', () => state.inv && copyDiag(state.inv.diag));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.busy && !$('modal').open) jb.stop(); });
 
 /* ======================= overzicht ======================= */
@@ -272,6 +273,17 @@ function renderOverview() {
     p.appendChild(s);
     p.appendChild(document.createTextNode(connected() ? t('empty_connected_sub') : t('empty_sub')));
     $('ovEmpty').appendChild(p);
+    if (connected() && state.lastDiag && state.lastDiag.length && state.busy !== 'inventory') {
+      const box = document.createElement('div');
+      box.className = 'diagbox';
+      const h = document.createElement('h3');
+      h.textContent = t('diag_failed_title');
+      const b = document.createElement('button');
+      b.className = 'btn tiny'; b.type = 'button'; b.textContent = t('diag_copy');
+      b.addEventListener('click', () => copyDiag(state.lastDiag));
+      box.append(h, diagList(state.lastDiag), b);
+      $('ovEmpty').appendChild(box);
+    }
     return;
   }
   const c = inv.cost;
@@ -356,8 +368,8 @@ function renderOverview() {
     tr.innerHTML = '<td><span class="tag"></span> <span class="tt"></span></td><td class="bar"><div class="pbar"><i></i></div></td><td class="n"></td>';
     tr.querySelector('.tag').className = 'tag ' + s.category;
     tr.querySelector('.tag').textContent = t('cat_' + s.category);
-    tr.querySelector('.tt').textContent = s.title;
-    tr.title = s.url;
+    tr.querySelector('.tt').textContent = siteName(s);
+    tr.title = s.concealed ? '' : s.url;
     const bar = tr.querySelector('.pbar i');
     bar.style.width = (s.usedBytes / max) * 100 + '%';
     bar.className = 'seg ' + s.category;
@@ -379,19 +391,46 @@ function renderOverview() {
     const li = document.createElement('li');
     li.innerHTML = '<span class="dot"></span><span class="t"></span><span class="d"></span>';
     li.querySelector('.dot').classList.add(a.level);
-    li.querySelector('.t').textContent = a.kind === 'pool' ? t('pool_title') : a.title;
+    li.querySelector('.t').textContent = a.kind === 'pool' ? t('pool_title') : siteName(a);
     li.querySelector('.t').title = a.url || '';
     li.querySelector('.d').textContent = `${bytes(a.usedBytes)}${a.pct !== null && a.pct !== undefined ? ' · ' + pct(a.pct) : ''}`;
     ul.appendChild(li);
   }
 
   renderTrend();
+  $('diagList').replaceWith(Object.assign(diagList(inv.diag), { id: 'diagList' }));
+  $('diagCard').hidden = !(inv.diag && inv.diag.length);
   const notes = [];
   if (!inv.adminAccess) notes.push(t('note_no_admin'));
   if (inv.notes.some((n) => n.what === 'reports_concealed')) notes.push(t('note_concealed'));
   if (inv.notes.some((n) => n.what === 'groups')) notes.push(t('note_no_groups'));
   notes.push(t('note_updated', { when: new Date(inv.at).toLocaleString(I18N[lang].locale) }));
   $('notes').textContent = notes.join(' ');
+}
+
+/** Name to show: sites from reports with concealed names only have a short code. */
+function siteName(x) { return x.concealed ? t(x.category === 'onedrive' ? 'concealed_onedrive' : 'concealed_site', { id: String(x.title || '').replace(/^#/, '') }) : x.title; }
+
+function diagList(diag) {
+  const ul = document.createElement('ul');
+  ul.className = 'diag';
+  for (const d of diag || []) {
+    const li = document.createElement('li');
+    li.className = d.ok ? 'ok' : 'bad';
+    li.innerHTML = '<span class="ic"></span><span class="n"></span><span class="m"></span>';
+    li.querySelector('.ic').textContent = d.ok ? '✓' : '✕';
+    li.querySelector('.n').textContent = t('diag_' + d.id);
+    li.querySelector('.m').textContent = d.ok
+      ? t('diag_count', { n: fmt(d.count || 0) })
+      : `${d.status ? 'HTTP ' + d.status + ' · ' : ''}${d.message || ''}${d.status === 401 || d.status === 403 ? ' — ' + t('diag_hint_' + (d.id.startsWith('admin') || d.id === 'quota' ? 'admin' : d.id.startsWith('report') ? 'reports' : 'graph')) : ''}`;
+    ul.appendChild(li);
+  }
+  return ul;
+}
+
+function copyDiag(diag) {
+  const text = JSON.stringify({ app: state.version, platform: state.platform, tenant: state.tenant, account: state.auth.username, at: new Date().toISOString(), sources: diag }, null, 2);
+  navigator.clipboard.writeText(text).then(() => setStatus(() => t('diag_copied')), () => setStatus(() => t('diag_copy_failed'), true));
 }
 
 function small(text) { const s = document.createElement('small'); s.textContent = text; return s; }
@@ -448,7 +487,7 @@ function visibleSites() {
   let list = state.inv.sites;
   if (cat !== 'all') list = list.filter((s) => s.category === cat);
   if (el.onlyAlerts.checked) list = list.filter((s) => s.level !== 'ok');
-  if (q) list = list.filter((s) => [s.title, s.url, s.owner, t('cat_' + s.category)].join(' ').toLowerCase().includes(q));
+  if (q) list = list.filter((s) => [siteName(s), s.concealed ? '' : s.url, s.owner, t('cat_' + s.category)].join(' ').toLowerCase().includes(q));
   const k = state.sortKey; const dir = state.sortDir;
   const val = (s) => (k === 'level' ? LV[s.level] : k === 'category' ? t('cat_' + s.category) : k === 'pct' ? (s.pct === null ? -1 : s.pct) : s[k]);
   return [...list].sort((a, b) => {
@@ -484,7 +523,8 @@ function renderSites() {
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.checked = state.sel.has(s.url);
-    cb.setAttribute('aria-label', s.title);
+    cb.setAttribute('aria-label', siteName(s));
+    cb.disabled = Boolean(s.concealed);
     cb.addEventListener('change', () => { cb.checked ? state.sel.add(s.url) : state.sel.delete(s.url); tr.classList.toggle('selected', cb.checked); renderSelInfo(); });
     sel.appendChild(cb);
     tr.appendChild(sel);
@@ -500,12 +540,19 @@ function renderSites() {
     tag.textContent = t('cat_' + s.category);
     ct.appendChild(tag);
     tr.appendChild(ct);
-    tr.appendChild(td('c-title', s.title, s.title));
-    const u = td('c-url', null, s.url);
-    const a = document.createElement('a');
-    a.textContent = s.url.replace(/^https:\/\//, '');
-    a.addEventListener('click', () => jb.openUrl(s.url));
-    u.appendChild(a);
+    tr.appendChild(td('c-title', siteName(s), siteName(s)));
+    const u = td('c-url', null, s.concealed ? t('concealed_url') : s.url);
+    if (s.concealed) {
+      const m = document.createElement('span');
+      m.className = 'muted';
+      m.textContent = '—';
+      u.appendChild(m);
+    } else {
+      const a = document.createElement('a');
+      a.textContent = s.url.replace(/^https:\/\//, '');
+      a.addEventListener('click', () => jb.openUrl(s.url));
+      u.appendChild(a);
+    }
     tr.appendChild(u);
     tr.appendChild(td('c-owner', s.owner, s.owner));
     tr.appendChild(td('c-num', bytes(s.usedBytes)));
@@ -526,7 +573,7 @@ function renderSites() {
     const txt = siteThresholdText(s);
     b.className = 'thbtn' + (txt ? ' set' : '');
     b.textContent = txt || t('set_threshold');
-    b.addEventListener('click', () => editSiteThreshold(s.url, s.title));
+    b.addEventListener('click', () => editSiteThreshold(s.url, siteName(s)));
     thc.appendChild(b);
     tr.appendChild(thc);
     frag.appendChild(tr);
@@ -546,7 +593,7 @@ function renderSites() {
     else th.removeAttribute('aria-sort');
   });
   el.count.textContent = state.inv ? t('count_sites', { shown: fmt(list.length), total: fmt(state.inv.sites.length), size: bytes(list.reduce((x, s) => x + s.usedBytes, 0)) }) : '';
-  el.selAll.checked = list.length > 0 && list.every((s) => state.sel.has(s.url));
+  el.selAll.checked = list.some((s) => !s.concealed) && list.filter((s) => !s.concealed).every((s) => state.sel.has(s.url));
   el.exportSites.disabled = !state.inv;
   renderSelInfo();
 }
@@ -557,7 +604,7 @@ function renderSelInfo() {
 }
 
 el.selAll.addEventListener('change', () => {
-  for (const s of visibleSites()) el.selAll.checked ? state.sel.add(s.url) : state.sel.delete(s.url);
+  for (const s of visibleSites()) if (!s.concealed) el.selAll.checked ? state.sel.add(s.url) : state.sel.delete(s.url);
   renderSites();
 });
 document.querySelectorAll('#siteTable th.sortable button').forEach((b) => b.addEventListener('click', () => {
@@ -575,8 +622,8 @@ el.exportSites.addEventListener('click', () => {
   const cols = [
     { label: t('col_status'), value: (s) => t('level_' + s.level) },
     { label: t('col_type'), value: (s) => t('cat_' + s.category) },
-    { label: t('col_title'), value: 'title' },
-    { label: t('col_url'), value: 'url' },
+    { label: t('col_title'), value: (s) => siteName(s) },
+    { label: t('col_url'), value: (s) => (s.concealed ? '' : s.url) },
     { label: t('col_owner'), value: 'owner' },
     { label: t('col_used') + ' (GB)', value: (s) => (s.usedBytes / GB).toFixed(3) },
     { label: t('col_quota') + ' (GB)', value: (s) => (s.quotaBytes ? (s.quotaBytes / GB).toFixed(3) : '') },
@@ -1197,6 +1244,7 @@ jb.onEvent((ev) => {
       if (ev.ok) {
         state.inv = ev.inventory;
         state.history = ev.history || [];
+        state.lastDiag = ev.inventory.diag || null;
         const inv = state.inv;
         const valid = new Set(inv.sites.map((s) => s.url));
         for (const u of [...state.sel]) if (!valid.has(u)) state.sel.delete(u);
@@ -1204,6 +1252,7 @@ jb.onEvent((ev) => {
         const failedCh = Object.entries(deliv).filter(([, v]) => v && v.ok === false);
         setStatus(() => t('st_inv_done', { n: fmt(inv.sites.length), size: bytes(inv.totals.allBytes), alerts: t('n_alerts', inv.alerts.length, fmt) }) + (failedCh.length ? ` · ${t('alert_failed', { ch: t('ch_' + failedCh[0][0]), error: failedCh[0][1].error })}` : ''), failedCh.length > 0);
       } else {
+        if (ev.diag) { state.lastDiag = ev.diag; state.inv = null; }
         setStatus(() => (ev.code === 'cancelled' ? t('st_stopped') : errorText(ev)), ev.code !== 'cancelled');
       }
       renderOverview();
