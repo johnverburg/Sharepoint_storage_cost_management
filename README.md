@@ -67,7 +67,7 @@ error it gave; **Copy details** puts that on the clipboard.
 - *All sites (admin API)* or *Admin centre site list* fails with 401/403: the signed-in account is
   not a SharePoint Administrator, or the app has no consent for SharePoint `AllSites.FullControl`.
   The app then uses the usage reports.
-- Sites called *Concealed site 1A2B3C4D*: the usage reports hide names. Turn off
+- Sites called *Unknown site 1A2B3C4D*: the usage report gave no name or URL (it often leaves the URL empty, or names are concealed) and the account could not open the site to look it up. Turn off
   “Display concealed user, group, and site names in all reports” in the Microsoft 365 admin centre
   (Settings > Org settings > Reports), or sign in with a SharePoint Administrator. The totals and
   cost are correct either way; names the account can find through search are filled in.

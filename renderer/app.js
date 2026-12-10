@@ -163,6 +163,7 @@ function applyLanguage() {
   }
   $('versionText').textContent = t('version_text', { v: state.version, p: state.platform === 'darwin' ? 'macOS' : state.platform === 'win32' ? 'Windows' : state.platform, a: state.arch || '' });
   el.lang.value = lang;
+  document.querySelectorAll('.col-resize').forEach((h) => (h.title = t('resize_hint')));
   renderAll();
 }
 
@@ -190,6 +191,7 @@ function showTab(name) {
   state.tab = name;
   document.querySelectorAll('input[name="tab"]').forEach((r) => (r.checked = r.value === name));
   document.querySelectorAll('main > .panel').forEach((p) => (p.hidden = p.id !== 'tab-' + name));
+  if (name === 'cleanup') renderCleanControls();
 }
 document.querySelectorAll('input[name="tab"]').forEach((r) => r.addEventListener('change', () => showTab(r.value)));
 
@@ -791,8 +793,10 @@ function renderCleanControls() {
   const busy = Boolean(state.busy);
   const ok = connected();
   const hasSites = cleanSiteList().length > 0;
-  el.libBtn.disabled = busy || !ok || !hasSites;
-  el.scanBtn.disabled = busy || !ok || !hasSites;
+  // only blocked while busy or not connected; an empty site field gives a message on click
+  el.libBtn.disabled = busy || !ok;
+  el.scanBtn.disabled = busy || !ok;
+  el.libBtn.title = el.scanBtn.title = hasSites ? '' : t('err_no_sites');
   const selectedRemovable = [...state.fileSel].map((k) => state.scan.entries.get(k)).filter((e) => e && e.removeCount > 0);
   el.delBtn.disabled = busy || !selectedRemovable.length;
   el.delBtn.textContent = selectedRemovable.length
@@ -897,7 +901,7 @@ el.verAll.addEventListener('change', () => {
   renderVersions();
   renderCleanControls();
 });
-el.cleanSites.addEventListener('input', renderCleanControls);
+['input', 'change', 'paste', 'keyup'].forEach((ev) => el.cleanSites.addEventListener(ev, () => setTimeout(renderCleanControls, 0)));
 document.querySelectorAll('input[name="mode"]').forEach((r) => r.addEventListener('change', () => { document.querySelectorAll('input[name="mode"]').forEach((x) => (x.dataset.touched = '1')); }));
 
 let replanTimer = null;
@@ -923,8 +927,14 @@ function onKeepChange() {
 el.keep.addEventListener('change', onKeepChange);
 el.olderThan.addEventListener('change', onKeepChange);
 
-el.scanBtn.addEventListener('click', async () => {
+function needSites() {
   const sites = cleanSiteList();
+  if (!sites.length) { setStatus(() => t('err_no_sites'), true); el.cleanSites.focus(); }
+  return sites;
+}
+
+el.scanBtn.addEventListener('click', async () => {
+  const sites = needSites();
   if (!sites.length) return;
   onKeepChange();
   const keep = parseInt(el.keep.value, 10) || 10;
@@ -936,7 +946,9 @@ el.scanBtn.addEventListener('click', async () => {
   document.querySelector('input[name="sub"][value="versions"]').checked = true;
   renderCleanup();
   setStatus(() => t('st_scan_start'));
+  running.scan = true;
   const res = await jb.scan({ sites, keep, olderThanDays, libraries: Object.keys(libraries).length ? libraries : null });
+  running.scan = false;
   state.scan.ran = true;
   if (res.entries) state.scan.entries = new Map(res.entries.map((e) => [e.key, e]));
   recomputeSummary();
@@ -969,7 +981,9 @@ el.delBtn.addEventListener('click', async () => {
   });
   if (!res) return;
   setStatus(() => t('st_deleting', { n: fmt(n) }));
+  running.delete = true;
   const out = await jb.deleteVersions({ keys: sel.map((e) => e.key), mode: m });
+  running.delete = false;
   if (out.entries) state.scan.entries = new Map(out.entries.map((e) => [e.key, e]));
   for (const k of [...state.fileSel]) { const e = state.scan.entries.get(k); if (!e || !e.removeCount) state.fileSel.delete(k); }
   recomputeSummary();
@@ -999,14 +1013,16 @@ el.exportScan.addEventListener('click', () => {
 
 /* ---------- bibliotheken & versie-instellingen ---------- */
 el.libBtn.addEventListener('click', async () => {
-  const sites = cleanSiteList();
+  const sites = needSites();
   if (!sites.length) return;
   document.querySelector('input[name="sub"][value="libraries"]').checked = true;
   state.libs = [];
   state.libSel.clear();
   renderCleanup();
   setStatus(() => t('st_libs_loading'));
+  running.libs = true;
   const res = await jb.loadLibraries(sites);
+  running.libs = false;
   if (!res.ok) { setStatus(() => (res.code === 'cancelled' ? t('st_stopped') : errorText(res)), res.code !== 'cancelled'); renderCleanup(); return; }
   state.libs = res.results;
   const n = state.libs.reduce((s, r) => s + (r.libraries ? r.libraries.length : 0), 0);
@@ -1223,8 +1239,10 @@ function exportCsv(name, columns, rows) {
 }
 
 /* ======================= gebeurtenissen uit het hoofdproces ======================= */
-const PHASES = ['quota', 'sites', 'reports', 'onedrive', 'groups'];
+const PHASES = ['quota', 'sites', 'reports', 'names', 'onedrive', 'groups'];
 let renderPending = false;
+// progress messages can arrive after the final result; ignore them once an action has finished
+const running = { scan: false, delete: false, libs: false };
 jb.onEvent((ev) => {
   switch (ev.type) {
     case 'busy':
@@ -1259,10 +1277,12 @@ jb.onEvent((ev) => {
       renderSites();
       break;
     case 'libs:progress':
+      if (!running.libs) break;
       setProgress(ev.done / ev.total);
       setStatus(() => t('st_libs_progress', { done: fmt(ev.done), total: fmt(ev.total) }));
       break;
     case 'scan:progress':
+      if (!running.scan) break;
       if (ev.stage === 'list') setStatus(() => t('st_scan_list', { lib: ev.library, n: fmt(ev.filesSeen) }));
       else {
         setStatus(() => t('st_scan_versions', { lib: ev.library, done: fmt(ev.libDone), total: fmt(ev.libTotal) }));
@@ -1274,6 +1294,7 @@ jb.onEvent((ev) => {
       if (!renderPending) { renderPending = true; setTimeout(() => { renderPending = false; recomputeSummary(); renderVersions(); }, 400); }
       break;
     case 'delete:progress':
+      if (!running.delete) break;
       setProgress(ev.done / ev.total);
       setStatus(() => t('st_delete_progress', { done: fmt(ev.done), total: fmt(ev.total), size: bytes(ev.freed) }));
       break;
@@ -1294,6 +1315,57 @@ jb.onEvent((ev) => {
     default:
   }
 });
+
+/* ======================= kolombreedte ======================= */
+/** Drag the edge of a column header to resize; double-click it to go back to the default widths. */
+function makeResizable(table) {
+  const key = 'jb.cols.' + table.id;
+  const ths = [...table.querySelectorAll('thead th')];
+  const apply = (widths) => {
+    ths.forEach((th, i) => { th.style.width = widths[i] + 'px'; });
+    table.style.width = widths.reduce((a, b) => a + b, 0) + 'px';
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || 'null');
+    if (Array.isArray(saved) && saved.length === ths.length) apply(saved);
+  } catch (_) {}
+  ths.forEach((th, i) => {
+    if (th.classList.contains('c-sel')) return;
+    const h = document.createElement('span');
+    h.className = 'col-resize';
+    h.setAttribute('aria-hidden', 'true');
+    h.title = t('resize_hint');
+    th.appendChild(h);
+    h.addEventListener('click', (e) => e.stopPropagation());
+    h.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const widths = ths.map((x) => x.getBoundingClientRect().width);
+      apply(widths);
+      const x0 = e.clientX;
+      const w0 = widths[i];
+      h.classList.add('active');
+      document.body.classList.add('resizing');
+      const move = (ev) => { widths[i] = Math.max(36, w0 + ev.clientX - x0); apply(widths); };
+      const up = () => {
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', up);
+        h.classList.remove('active');
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem(key, JSON.stringify(widths.map(Math.round))); } catch (_) {}
+      };
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', up);
+    });
+    h.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      try { localStorage.removeItem(key); } catch (_) {}
+      ths.forEach((x) => { x.style.width = ''; });
+      table.style.width = '';
+    });
+  });
+}
+['siteTable', 'verTable', 'libTable'].forEach((id) => makeResizable($(id)));
 
 /* ======================= start ======================= */
 (async function start() {
