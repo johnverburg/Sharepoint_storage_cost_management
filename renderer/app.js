@@ -1180,8 +1180,11 @@ function renderLibraries() {
       c.colSpan = 6;
       tr.appendChild(c);
     } else if (r && r.error) {
+      // a bare "403 FORBIDDEN" on one site means: this account has no access to that site collection
       const bare = r.status === 403 && /^\s*403 forbidden\s*$/i.test(r.error || '');
-      const c = td('err-text', `${r.status ? 'HTTP ' + r.status + ' · ' : ''}${bare ? t('verdict_blocked') : r.error}`, r.error);
+      const gone = r.status === 404 && /^\s*404 file not found\s*$/i.test(r.error || '');
+      const why = bare ? t(x.category === 'onedrive' ? 'site_403_onedrive' : 'site_403') : gone ? t(x.category === 'onedrive' ? 'site_404_onedrive' : 'site_404') : r.error;
+      const c = td('err-text', `${r.status ? 'HTTP ' + r.status + ' · ' : ''}${why}`, r.error);
       c.colSpan = 6;
       tr.appendChild(c);
     } else if (!v) {

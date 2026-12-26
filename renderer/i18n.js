@@ -327,6 +327,10 @@ window.I18N = {
     banner_no_role: "Je aanmeldtoken bevat geen SharePoint-beheerder- of globale-beheerderrol. Gebruik je PIM, activeer de rol dan eerst, klik daarna op Afmelden en meld je opnieuw aan (een al uitgegeven token krijgt de rol er niet bij), en haal de opslag opnieuw op.",
     banner_no_scope: "Je token voor SharePoint bevat niet de toestemming AllSites.FullControl. Geef in de app-registratie beheerderstoestemming voor de SharePoint-machtiging AllSites.FullControl (of voer scripts/New-AppRegistration.ps1 opnieuw uit), meld je af en weer aan.",
     banner_denied: "SharePoint weigert de beheer-API voor dit account (\"Access denied\"), terwijl je token wel de rechten en beheerrol bevat. Controleer of het account niet onder een beperking valt (bijvoorbeeld Restricted Access Control), meld je af en weer aan, en kijk onder Gegevensbronnen voor de exacte melding.",
+    site_403: "geen toegang tot deze site met dit account",
+    site_403_onedrive: "geen toegang: maak jezelf beheerder van deze OneDrive",
+    site_404: "site niet gevonden",
+    site_404_onedrive: "OneDrive-URL klopt niet (naam van de gebruiker gewijzigd?)",
   },
 
   en: {
@@ -655,6 +659,10 @@ window.I18N = {
     banner_no_role: "Your sign-in token has no SharePoint Administrator or Global Administrator role. If you use PIM, activate the role first, then click Sign out and sign in again (a token already issued does not get the role added), and fetch the storage again.",
     banner_no_scope: "Your SharePoint token does not include the AllSites.FullControl permission. Grant admin consent for the SharePoint permission AllSites.FullControl in the app registration (or run scripts/New-AppRegistration.ps1 again), then sign out and in.",
     banner_denied: "SharePoint refuses the admin API for this account (\"Access denied\"), although your token has the permissions and admin role. Check whether the account is under a restriction (for example Restricted Access Control), sign out and in again, and see Data sources for the exact message.",
+    site_403: "this account has no access to this site",
+    site_403_onedrive: "no access: make yourself admin of this OneDrive",
+    site_404: "site not found",
+    site_404_onedrive: "OneDrive URL not found (user name changed?)",
   },
 
   de: {
@@ -983,5 +991,9 @@ window.I18N = {
     banner_no_role: "Dein Anmeldetoken enthält keine Rolle SharePoint-Administrator oder Globaler Administrator. Wenn du PIM nutzt, aktiviere die Rolle zuerst, klicke dann auf Abmelden und melde dich erneut an (ein bereits ausgestelltes Token erhält die Rolle nicht nachträglich) und rufe den Speicher erneut ab.",
     banner_no_scope: "Dein SharePoint-Token enthält die Berechtigung AllSites.FullControl nicht. Erteile in der App-Registrierung die Administratorzustimmung für die SharePoint-Berechtigung AllSites.FullControl (oder führe scripts/New-AppRegistration.ps1 erneut aus) und melde dich ab und wieder an.",
     banner_denied: "SharePoint verweigert die Admin-API für dieses Konto („Access denied“), obwohl dein Token die Berechtigungen und die Administratorrolle enthält. Prüfe, ob das Konto einer Einschränkung unterliegt (zum Beispiel Restricted Access Control), melde dich ab und wieder an und sieh unter Datenquellen die genaue Meldung.",
+    site_403: "dieses Konto hat keinen Zugriff auf diese Website",
+    site_403_onedrive: "kein Zugriff: mache dich zum Administrator dieses OneDrive",
+    site_404: "Website nicht gefunden",
+    site_404_onedrive: "OneDrive-URL nicht gefunden (Benutzername geändert?)",
   },
 };
