@@ -328,6 +328,62 @@ test('engine: concealed reports still give totals, names come from site search',
   assert.strictEqual(d.site_search.count, 1);
 });
 
+test('version labels come as OData__UIVersionString; OneDrive URL from UPN', async () => {
+  const c = createClient({
+    getToken: async () => 't',
+    fetchImpl: async () => fakeRes(200, { value: [
+      { Id: 1, FSObjType: 0, FileRef: '/sites/a/Docs/x.docx', FileLeafRef: 'x.docx', File_x0020_Size: '10', OData__UIVersionString: '7.0' },
+      { Id: 2, FSObjType: 1, FileRef: '/sites/a/Docs/folder', FileLeafRef: 'folder' },
+      { Id: 3, FSObjType: 0, FileRef: '/sites/a/Docs/y.docx', FileLeafRef: 'y.docx', File_x0020_Size: '5' },
+    ] }),
+  });
+  const files = await sp.getLibraryFiles(c, 'https://x.sharepoint.com/sites/a', 'abc');
+  assert.strictEqual(files.length, 2);
+  assert.strictEqual(files[0].label, '7.0');
+  assert.ok(rules.mayHaveVersions(files[0].label));
+  assert.ok(rules.mayHaveVersions(files[1].label)); // unknown label: check it
+  assert.strictEqual(sp.oneDriveUrl('https://x-my.sharepoint.com', 'Richard.V@Funda.nl'), 'https://x-my.sharepoint.com/personal/richard_v_funda_nl');
+  assert.strictEqual(sp.oneDriveUrl('https://x-my.sharepoint.com', '8F3A2C11'), null);
+});
+test('report group sites get the group name; Teams recognised', async () => {
+  const csv = 'Report Refresh Date,Site Id,Site URL,Owner Display Name,Is Deleted,Last Activity Date,File Count,Storage Used (Byte),Storage Allocated (Byte),Root Web Template,Owner Principal Name\n'
+    + '2026-12-06,aaaaaaaa-0000-0000-0000-000000000001,,Marketing Team,False,2026-12-01,10,1073741824,27487790694400,Group,\n'
+    + '2026-12-06,aaaaaaaa-0000-0000-0000-000000000002,,Finance,False,2026-12-01,10,1073741824,27487790694400,Group,\n';
+  const client = createClient({
+    getToken: async () => 't',
+    fetchImpl: async (url) => {
+      if (/x-admin/.test(url)) return fakeRes(403, { error: { message: 'denied' } });
+      if (/beta\/reports/.test(url)) return fakeRes(400, '');
+      if (/getSharePointSiteUsageDetail/.test(url)) return fakeRes(200, csv);
+      if (/getOneDriveUsageAccountDetail/.test(url)) return fakeRes(200, 'Report Refresh Date,Site URL,Owner Display Name,Is Deleted,Storage Used (Byte),Storage Allocated (Byte),Owner Principal Name\n2026-12-06,,Ann,False,10,100,ann@x.nl\n');
+      if (/\/groups\/g2\/sites\/root/.test(url)) return fakeRes(200, { webUrl: 'https://x.sharepoint.com/sites/finance', displayName: 'Finance' });
+      if (/\/groups\?/.test(url)) return fakeRes(200, { value: [{ id: 'g1', displayName: 'Marketing Team', resourceProvisioningOptions: ['Team'] }, { id: 'g2', displayName: 'Finance', resourceProvisioningOptions: [] }] });
+      return fakeRes(403, { error: { message: 'no access' } });
+    },
+  });
+  const e = new Engine({ client, settings: () => rules.mergeSettings({}) });
+  const inv = await e.refresh(parseTenantUrl('https://x.sharepoint.com'));
+  const mk = inv.sites.find((x) => x.title === 'Marketing Team');
+  assert.ok(mk && mk.category === 'teams' && mk.concealed && !mk.unnamed);
+  const fin = inv.sites.find((x) => x.title === 'Finance');
+  assert.strictEqual(fin.url, 'https://x.sharepoint.com/sites/finance');
+  assert.strictEqual(fin.category, 'groups');
+  const od = inv.sites.find((x) => x.category === 'onedrive');
+  assert.strictEqual(od.url, 'https://x-my.sharepoint.com/personal/ann_x_nl');
+  assert.strictEqual(od.title, 'Ann');
+});
+test('updater removes leftovers of earlier updates and names (macOS)', () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'jbapps-'));
+  const app = path.join(d, 'Johnny Bravo SharePoint Cost Management.app');
+  for (const p of [app, app + '.old-123', path.join(d, 'stack42 SharePoint Cost Management.app'), path.join(d, 'Other.app.old-5')]) fs.mkdirSync(path.join(p, 'Contents', 'MacOS'), { recursive: true });
+  const removed = updater.cleanupLeftovers({ platform: 'darwin', execPath: path.join(app, 'Contents', 'MacOS', 'x') });
+  assert.ok(removed.includes(app + '.old-123'));
+  assert.ok(removed.includes(path.join(d, 'stack42 SharePoint Cost Management.app')));
+  assert.ok(fs.existsSync(app) && fs.existsSync(path.join(d, 'Other.app.old-5')));
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
 (async () => {
   for (const t of tests) {
     try { await t.fn(); passed++; console.log(`  ok  ${t.name}`); }

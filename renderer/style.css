@@ -367,3 +367,30 @@ th:hover .col-resize::after { background: var(--muted); }
 .col-resize:hover::after, .col-resize.active::after { background: var(--blonde); width: 2px; left: 3px; top: 0; bottom: 0; }
 body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
 td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* namen ontbreken */
+.banner { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--blonde); background: var(--blonde-wash); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 12.5px; }
+.banner .b-text { color: var(--text); opacity: 0.85; }
+tr.unnamed-row td { color: var(--muted); font-style: italic; cursor: pointer; }
+tr.unnamed-row:hover td { color: var(--text); }
+
+/* sites en versie-instellingen */
+.subpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.subpanel[hidden] { display: none; }
+.tablebar.sub { border-top: 0; }
+.namecell { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.namecell > div { min-width: 0; display: flex; flex-direction: column; }
+.namecell span, .namecell .sub-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.namecell .sub-url { font-family: var(--mono); font-size: 10.5px; color: var(--muted); cursor: pointer; text-decoration: none; }
+.namecell .sub-url:hover { color: var(--text); text-decoration: underline; }
+.twisty { all: unset; width: 14px; text-align: center; color: var(--muted); cursor: pointer; transition: transform 0.12s ease; font-size: 11px; line-height: 18px; }
+.twisty.open { transform: rotate(90deg); }
+.twisty:disabled { opacity: 0.25; cursor: default; }
+#libTable td { vertical-align: middle; }
+#libTable .c-title { width: 340px; }
+#libTable .c-vb { width: 130px; }
+#libTable .c-bin { width: 170px; }
+#libTable td.c-bin { display: table-cell; }
+#libTable td.c-bin .btn { margin-left: 8px; }
+tr.child td { background: color-mix(in srgb, var(--line-soft) 45%, transparent); font-size: 12px; }
+tr.child td.child-name { padding-left: 40px; }

@@ -30,16 +30,21 @@ Interface in Dutch, English and German.
   permanently. Choose the **number of versions to keep** (current version included) and optionally
   only remove versions older than a number of days. Changing these numbers recalculates the result
   right away, without scanning again.
-- **Version settings**: per document library the total size, the space taken by versions, whether
-  versioning is on and the version limits. Change the maximum number of versions for a selection of
-  libraries in one go.
+- **Sites and version settings**: every site, team, group and OneDrive in one table with its number
+  of libraries, whether versioning is on, the maximum number of versions (and drafts), the space
+  taken by old versions and the recycle bin. Load the settings for a selection or for all sites,
+  unfold a site to see its libraries, and set a new maximum for the selected sites (all their
+  document libraries) or single libraries in one go. Selected sites can be scanned right away.
 - **Recycle bins**: size of the first- and second-stage recycle bin per site, and a button to empty
   it (versions moved to the recycle bin only stop counting once it is emptied).
 - **Updates**: a few seconds after start the app checks this repository for a newer release. If
   there is one, a yellow **Update available** chip appears in the title bar (also in the menu under
   **Check for Updates…** and in Settings). Install downloads the new version, checks its SHA-256
   against the checksum GitHub publishes, installs it and restarts the app.
-  - macOS: replaces the app (needs write access to its folder) and verifies the code signature.
+  - macOS: verifies the code signature and replaces the app in place (no old copy is left behind),
+    then restarts it. If the app's folder is not writable for you, macOS asks once for an
+    administrator password. Copies left by earlier updates or by the earlier stack42 name are
+    removed.
   - Windows installer: runs the new installer silently.
   - Windows portable: replaces the .exe.
 - **Demo**: type `demo` as the URL to try everything with a made-up tenant (Contoso).

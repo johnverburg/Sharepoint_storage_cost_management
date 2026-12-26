@@ -66,6 +66,10 @@
   <section class="panel" id="tab-overview">
     <div class="empty big" id="ovEmpty"></div>
     <div class="scroll" id="ovBody" hidden>
+      <div class="banner" id="nameBanner" hidden>
+        <strong class="b-title"></strong>
+        <span class="b-text"></span>
+      </div>
       <div class="tiles">
         <div class="tile wide">
           <div class="tile-label" data-i18n="pool_title"></div>
@@ -129,6 +133,7 @@
         <label><input type="radio" name="cat" value="sharepoint"><span data-i18n="cat_sharepoint"></span></label>
       </div>
       <label class="only-up"><input id="onlyAlerts" type="checkbox"> <span data-i18n="only_alerts"></span></label>
+      <label class="only-up"><input id="showUnnamed" type="checkbox"> <span data-i18n="show_unnamed"></span></label>
       <span class="count" id="count"></span>
       <button id="toCleanup" class="btn" type="button" data-i18n="to_cleanup" disabled></button>
       <button id="exportSites" class="btn" type="button" data-i18n="export_csv" disabled></button>
@@ -254,7 +259,7 @@
         <label><input type="radio" name="sub" value="libraries"><span data-i18n="sub_libraries"></span></label>
       </div>
       <span class="count" id="cleanSummary"></span>
-      <button id="libBtn" class="btn" type="button" data-i18n="load_libraries"></button>
+      <button id="libBtn" class="btn" type="button" data-i18n="load_settings"></button>
       <button id="scanBtn" class="btn primary" type="button" data-i18n="scan"></button>
       <button id="delBtn" class="btn danger" type="button" data-i18n="delete_selected" disabled></button>
       <button id="exportScan" class="btn" type="button" data-i18n="export_csv" disabled></button>
@@ -280,31 +285,44 @@
       <div class="empty" id="verEmpty"></div>
     </div>
 
-    <div class="tablewrap" id="libWrap" hidden>
-      <table id="libTable">
-        <thead>
-          <tr>
-            <th class="c-sel"><input id="libAll" type="checkbox" data-i18n-aria="select_all"></th>
-            <th class="c-site"><span data-i18n="col_site"></span></th>
-            <th class="c-lib"><span data-i18n="col_library"></span></th>
-            <th class="c-num"><span data-i18n="col_files"></span></th>
-            <th class="c-num"><span data-i18n="col_total"></span></th>
-            <th class="c-num"><span data-i18n="col_overhead"></span></th>
-            <th class="c-num"><span data-i18n="col_versioning"></span></th>
-            <th class="c-num"><span data-i18n="col_major_limit"></span></th>
-            <th class="c-num"><span data-i18n="col_minor_limit"></span></th>
-          </tr>
-        </thead>
-        <tbody id="libRows"></tbody>
-      </table>
-      <div class="empty" id="libEmpty"></div>
+    <div class="subpanel" id="libWrap" hidden>
+      <div class="tablebar sub">
+        <input id="svFilter" type="search" data-i18n-placeholder="filter_placeholder" data-i18n-aria="filter_placeholder" spellcheck="false">
+        <div class="segmented small" id="svCat">
+          <label><input type="radio" name="svcat" value="all" checked><span data-i18n="cat_all"></span></label>
+          <label><input type="radio" name="svcat" value="groups"><span data-i18n="cat_groups"></span></label>
+          <label><input type="radio" name="svcat" value="teams"><span data-i18n="cat_teams"></span></label>
+          <label><input type="radio" name="svcat" value="onedrive"><span data-i18n="cat_onedrive"></span></label>
+          <label><input type="radio" name="svcat" value="sharepoint"><span data-i18n="cat_sharepoint"></span></label>
+        </div>
+        <span class="count" id="svCount"></span>
+      </div>
+      <div class="tablewrap">
+        <table id="libTable">
+          <thead>
+            <tr>
+              <th class="c-sel"><input id="libAll" type="checkbox" data-i18n-aria="select_all"></th>
+              <th data-key="title" class="sortable c-title"><button type="button" data-i18n="col_site"></button></th>
+              <th data-key="category" class="sortable c-cat"><button type="button" data-i18n="col_type"></button></th>
+              <th data-key="usedBytes" class="sortable c-num"><button type="button" data-i18n="col_used"></button></th>
+              <th data-key="libCount" class="sortable c-num"><button type="button" data-i18n="col_libraries"></button></th>
+              <th data-key="versioning" class="sortable c-vb"><button type="button" data-i18n="col_versioning"></button></th>
+              <th data-key="maxLimit" class="sortable c-num"><button type="button" data-i18n="col_major_limit"></button></th>
+              <th data-key="minorLimit" class="sortable c-num"><button type="button" data-i18n="col_minor_limit"></button></th>
+              <th data-key="overhead" class="sortable c-num"><button type="button" data-i18n="col_overhead"></button></th>
+              <th data-key="binBytes" class="sortable c-bin"><button type="button" data-i18n="col_bin"></button></th>
+            </tr>
+          </thead>
+          <tbody id="libRows"></tbody>
+        </table>
+        <div class="empty" id="libEmpty"></div>
+      </div>
       <div class="libbar">
         <div class="field"><label for="newLimit" data-i18n="new_limit"></label><input id="newLimit" class="num" type="number" min="1" max="50000" step="1" value="100"></div>
         <label class="check"><input id="newMinor" type="checkbox"> <span data-i18n="limit_minor_too"></span></label>
-        <button id="applyLimit" class="btn" type="button" data-i18n="apply_limit" disabled></button>
+        <button id="applyLimit" class="btn primary" type="button" data-i18n="apply_limit" disabled></button>
         <p class="hint grow" data-i18n="limit_hint"></p>
       </div>
-      <div class="bins" id="bins"></div>
     </div>
   </section>
 

@@ -372,9 +372,9 @@ const MENU = {
 };
 
 const UPD = {
-  nl: { menu: 'Zoek naar updates…', available: 'Versie {v} is beschikbaar', current: 'Je hebt versie {c}.', install: 'Installeren', later: 'Later', notes: 'Wat is er nieuw', latest: 'Je hebt de nieuwste versie ({c}).', failed: 'Zoeken naar updates is mislukt.', installFailed: 'De update is niet geïnstalleerd.', manual: 'Het programma kan zichzelf hier niet bijwerken. De downloadpagina wordt geopend.', notPackaged: 'Bijwerken werkt alleen in de geïnstalleerde app.', noChecksum: 'Bij deze release staat geen controlegetal; de update wordt niet geïnstalleerd.', badChecksum: 'Het gedownloade bestand klopt niet met het controlegetal; de update wordt niet geïnstalleerd.', busy: 'Wacht tot de huidige actie klaar is of stop die eerst.', detail: 'De app downloadt de nieuwe versie, controleert het SHA-256-controlegetal, installeert hem en start daarna opnieuw.' },
-  en: { menu: 'Check for Updates…', available: 'Version {v} is available', current: 'You have version {c}.', install: 'Install', later: 'Later', notes: 'What’s new', latest: 'You have the latest version ({c}).', failed: 'Checking for updates failed.', installFailed: 'The update was not installed.', manual: 'The app cannot update itself here. The download page will open.', notPackaged: 'Updating only works in the installed app.', noChecksum: 'This release has no checksum; the update is not installed.', badChecksum: 'The downloaded file does not match its checksum; the update is not installed.', busy: 'Wait for the current action to finish, or stop it first.', detail: 'The app downloads the new version, checks its SHA-256 checksum, installs it and then restarts.' },
-  de: { menu: 'Nach Updates suchen…', available: 'Version {v} ist verfügbar', current: 'Du hast Version {c}.', install: 'Installieren', later: 'Später', notes: 'Neuigkeiten', latest: 'Du hast die neueste Version ({c}).', failed: 'Die Suche nach Updates ist fehlgeschlagen.', installFailed: 'Das Update wurde nicht installiert.', manual: 'Die App kann sich hier nicht selbst aktualisieren. Die Downloadseite wird geöffnet.', notPackaged: 'Aktualisieren geht nur in der installierten App.', noChecksum: 'Diese Version hat keine Prüfsumme; das Update wird nicht installiert.', badChecksum: 'Die heruntergeladene Datei passt nicht zur Prüfsumme; das Update wird nicht installiert.', busy: 'Warte, bis die aktuelle Aktion fertig ist, oder beende sie.', detail: 'Die App lädt die neue Version herunter, prüft die SHA-256-Prüfsumme, installiert sie und startet dann neu.' },
+  nl: { menu: 'Zoek naar updates…', available: 'Versie {v} is beschikbaar', current: 'Je hebt versie {c}.', install: 'Installeren', later: 'Later', notes: 'Wat is er nieuw', latest: 'Je hebt de nieuwste versie ({c}).', failed: 'Zoeken naar updates is mislukt.', installFailed: 'De update is niet geïnstalleerd.', manual: 'Het programma kan zichzelf hier niet bijwerken. De downloadpagina wordt geopend.', notPackaged: 'Bijwerken werkt alleen in de geïnstalleerde app.', noChecksum: 'Bij deze release staat geen controlegetal; de update wordt niet geïnstalleerd.', badChecksum: 'Het gedownloade bestand klopt niet met het controlegetal; de update wordt niet geïnstalleerd.', busy: 'Wacht tot de huidige actie klaar is of stop die eerst.', detail: 'De app downloadt de nieuwe versie, controleert het SHA-256-controlegetal, vervangt de huidige app (er blijft geen oude versie achter) en start opnieuw. Mag de app zijn eigen map niet aanpassen, dan vraagt macOS één keer om een beheerderswachtwoord.' },
+  en: { menu: 'Check for Updates…', available: 'Version {v} is available', current: 'You have version {c}.', install: 'Install', later: 'Later', notes: 'What’s new', latest: 'You have the latest version ({c}).', failed: 'Checking for updates failed.', installFailed: 'The update was not installed.', manual: 'The app cannot update itself here. The download page will open.', notPackaged: 'Updating only works in the installed app.', noChecksum: 'This release has no checksum; the update is not installed.', badChecksum: 'The downloaded file does not match its checksum; the update is not installed.', busy: 'Wait for the current action to finish, or stop it first.', detail: 'The app downloads the new version, checks its SHA-256 checksum, replaces the current app (no old copy is left behind) and restarts. If the app may not change its own folder, macOS asks once for an administrator password.' },
+  de: { menu: 'Nach Updates suchen…', available: 'Version {v} ist verfügbar', current: 'Du hast Version {c}.', install: 'Installieren', later: 'Später', notes: 'Neuigkeiten', latest: 'Du hast die neueste Version ({c}).', failed: 'Die Suche nach Updates ist fehlgeschlagen.', installFailed: 'Das Update wurde nicht installiert.', manual: 'Die App kann sich hier nicht selbst aktualisieren. Die Downloadseite wird geöffnet.', notPackaged: 'Aktualisieren geht nur in der installierten App.', noChecksum: 'Diese Version hat keine Prüfsumme; das Update wird nicht installiert.', badChecksum: 'Die heruntergeladene Datei passt nicht zur Prüfsumme; das Update wird nicht installiert.', busy: 'Warte, bis die aktuelle Aktion fertig ist, oder beende sie.', detail: 'Die App lädt die neue Version herunter, prüft die SHA-256-Prüfsumme, ersetzt die aktuelle App (es bleibt keine alte Version zurück) und startet neu. Darf die App ihren eigenen Ordner nicht ändern, fragt macOS einmal nach einem Administratorpasswort.' },
 };
 let pendingUpdate = null;
 let installing = false;
@@ -421,10 +421,12 @@ async function promptUpdate() {
       onStage: (stage) => send('update:progress', { stage }),
       onProgress: (done, total) => send('update:progress', { stage: 'download', done, total }),
     });
+    if (res.ok && res.relaunch) { quitting = true; app.relaunch(); app.exit(0); return; }
     if (res.ok) { quitting = true; app.quit(); return; }
     await dialog.showMessageBox(win, { type: 'info', message: u('manual') });
     shell.openExternal(info.page);
   } catch (err) {
+    if (err.code === 'install_cancelled') { send('update:progress', { stage: 'failed' }); return; }
     const key = { not_packaged: 'notPackaged', no_checksum: 'noChecksum', bad_checksum: 'badChecksum' }[err.code];
     send('update:progress', { stage: 'failed' });
     dialog.showMessageBox(win, { type: 'warning', message: u('installFailed'), detail: key ? u(key) : String(err.message || err) });
@@ -514,7 +516,14 @@ app.whenReady().then(async () => {
   buildMenu();
   updateTray();
   scheduleMonitor();
-  if (updater.installKind()) setTimeout(() => checkForUpdates(false), 5000);
+  if (updater.installKind()) {
+    // remove copies left by earlier updates or the earlier app name
+    setTimeout(() => {
+      const gone = updater.cleanupLeftovers({ trash: (p) => shell.trashItem(p).catch(() => {}) });
+      if (gone.length) log('removed leftovers: ' + gone.join(', '));
+    }, 3000);
+    setTimeout(() => checkForUpdates(false), 5000);
+  }
   if (process.env.JB_SMOKE) { try { require('./smoke')(win); } catch (_) {} }
   app.on('activate', showWindow);
 });

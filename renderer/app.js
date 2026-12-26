@@ -64,7 +64,13 @@ const state = {
   verSortKey: 'removeBytes',
   verSortDir: -1,
   libs: [], // [{ site, libraries, recycleBin, error }]
-  libSel: new Set(), // "site|listId"
+  libSel: new Set(), // "site|listId" (single libraries)
+  siteVer: new Map(), // site url -> { libraries, recycleBin, error, loading }
+  svSel: new Set(), // selected sites in the version table
+  expanded: new Set(),
+  svSortKey: 'usedBytes',
+  svSortDir: -1,
+  showUnnamed: false,
   status: { fn: () => t('ready'), error: false },
   urlError: null,
   updateVersion: null,
@@ -224,7 +230,7 @@ async function connect() {
   if (res.siteUrl) el.cleanSites.value = res.siteUrl;
   state.inv = null;
   state.scan = { entries: new Map(), summary: null, opts: null, ran: false };
-  state.libs = [];
+  state.siteVer = new Map(); state.svSel.clear(); state.libSel.clear(); state.expanded.clear();
   renderAll();
   refresh();
 }
@@ -238,7 +244,7 @@ async function signOut() {
   state.history = [];
   state.sel.clear();
   state.scan = { entries: new Map(), summary: null, opts: null, ran: false };
-  state.libs = [];
+  state.siteVer = new Map(); state.svSel.clear(); state.libSel.clear(); state.expanded.clear();
   setStatus(() => t('st_signed_out'));
   renderAll();
 }
@@ -361,7 +367,7 @@ function renderOverview() {
   }
 
   // grootste sites
-  const top = [...inv.sites].sort((a, b) => b.usedBytes - a.usedBytes).slice(0, 10);
+  const top = inv.sites.filter((x) => !x.unnamed).sort((a, b) => b.usedBytes - a.usedBytes).slice(0, 10);
   const max = top.length ? top[0].usedBytes || 1 : 1;
   const tb = $('topRows');
   tb.innerHTML = '';
@@ -399,6 +405,25 @@ function renderOverview() {
     ul.appendChild(li);
   }
 
+  const unnamed = inv.sites.filter((x) => x.unnamed);
+  if (unnamed.length) {
+    const tr = document.createElement('tr');
+    tr.className = 'unnamed-row';
+    const c = document.createElement('td');
+    c.colSpan = 3;
+    c.textContent = t('unnamed_line', { n: fmt(unnamed.length), size: bytes(unnamed.reduce((sum, x) => sum + x.usedBytes, 0)) });
+    tr.appendChild(c);
+    tr.addEventListener('click', () => { state.showUnnamed = true; $('showUnnamed').checked = true; setCatFilter('all'); showTab('storage'); });
+    tb.appendChild(tr);
+  }
+  // banner: why names are missing and how to get them
+  const banner = $('nameBanner');
+  banner.hidden = inv.adminAccess || !unnamed.length;
+  if (!banner.hidden) {
+    const adm = (inv.diag || []).find((d) => d.id === 'admin_sites');
+    banner.querySelector('.b-title').textContent = t('banner_title', { n: fmt(unnamed.length) });
+    banner.querySelector('.b-text').textContent = adm && (adm.status === 401 || adm.status === 403) ? t('banner_403') : t('banner_other', { error: (adm && adm.message) || '' });
+  }
   renderTrend();
   $('diagList').replaceWith(Object.assign(diagList(inv.diag), { id: 'diagList' }));
   $('diagCard').hidden = !(inv.diag && inv.diag.length);
@@ -411,7 +436,7 @@ function renderOverview() {
 }
 
 /** Name to show: sites from reports with concealed names only have a short code. */
-function siteName(x) { return x.concealed ? t(x.category === 'onedrive' ? 'concealed_onedrive' : 'concealed_site', { id: String(x.title || '').replace(/^#/, '') }) : x.title; }
+function siteName(x) { return x.unnamed ? t(x.category === 'onedrive' ? 'concealed_onedrive' : 'concealed_site', { id: String(x.title || '').replace(/^#/, '') }) : x.title; }
 
 function diagList(diag) {
   const ul = document.createElement('ul');
@@ -480,6 +505,7 @@ function setCatFilter(v) { document.querySelectorAll('input[name="cat"]').forEac
 document.querySelectorAll('input[name="cat"]').forEach((r) => r.addEventListener('change', renderSites));
 el.filter.addEventListener('input', renderSites);
 el.onlyAlerts.addEventListener('change', renderSites);
+$('showUnnamed').addEventListener('change', () => { state.showUnnamed = $('showUnnamed').checked; renderSites(); });
 
 const LV = { ok: 0, warn: 1, crit: 2 };
 function visibleSites() {
@@ -487,6 +513,7 @@ function visibleSites() {
   const q = el.filter.value.trim().toLowerCase();
   const cat = catFilter();
   let list = state.inv.sites;
+  if (!state.showUnnamed) list = list.filter((s) => !s.unnamed);
   if (cat !== 'all') list = list.filter((s) => s.category === cat);
   if (el.onlyAlerts.checked) list = list.filter((s) => s.level !== 'ok');
   if (q) list = list.filter((s) => [siteName(s), s.concealed ? '' : s.url, s.owner, t('cat_' + s.category)].join(' ').toLowerCase().includes(q));
@@ -578,6 +605,17 @@ function renderSites() {
     b.addEventListener('click', () => editSiteThreshold(s.url, siteName(s)));
     thc.appendChild(b);
     tr.appendChild(thc);
+    frag.appendChild(tr);
+  }
+  const hiddenUnnamed = !state.showUnnamed && state.inv ? state.inv.sites.filter((x) => x.unnamed && (catFilter() === 'all' || x.category === catFilter())) : [];
+  if (hiddenUnnamed.length) {
+    const tr = document.createElement('tr');
+    tr.className = 'unnamed-row';
+    const c = document.createElement('td');
+    c.colSpan = 12;
+    c.textContent = t('unnamed_hidden', { n: fmt(hiddenUnnamed.length), size: bytes(hiddenUnnamed.reduce((sum, x) => sum + x.usedBytes, 0)) });
+    tr.appendChild(c);
+    tr.addEventListener('click', () => { state.showUnnamed = true; $('showUnnamed').checked = true; renderSites(); });
     frag.appendChild(tr);
   }
   el.siteRows.replaceChildren(frag);
@@ -803,7 +841,7 @@ function renderCleanControls() {
     ? t('delete_n', { n: fmt(selectedRemovable.reduce((s, e) => s + e.removeCount, 0)), size: bytes(selectedRemovable.reduce((s, e) => s + e.removeBytes, 0)) })
     : t('delete_selected');
   el.exportScan.disabled = busy || state.scan.entries.size === 0;
-  el.applyLimit.disabled = busy || state.libSel.size === 0;
+  el.applyLimit.disabled = busy || (state.svSel.size === 0 && state.libSel.size === 0);
   el.cleanSites.disabled = busy;
   el.keep.disabled = busy;
   el.olderThan.disabled = busy;
@@ -1011,142 +1049,298 @@ el.exportScan.addEventListener('click', () => {
   exportCsv(`sharepoint-versions-${state.tenant}-${today()}.csv`, cols, visibleEntries());
 });
 
-/* ---------- bibliotheken & versie-instellingen ---------- */
+/* ---------- sites en versie-instellingen ---------- */
+// Every site with a URL from the inventory, with its version settings once loaded.
+// Selecting sites here fills the site field, so "Scan versions" works on them too.
+
+function svSites() {
+  if (!state.inv) return [];
+  const q = $('svFilter').value.trim().toLowerCase();
+  const cat = document.querySelector('input[name="svcat"]:checked').value;
+  let list = state.inv.sites.filter((x) => !x.concealed);
+  if (cat !== 'all') list = list.filter((x) => x.category === cat);
+  if (q) list = list.filter((x) => [x.title, x.url, x.owner].join(' ').toLowerCase().includes(q));
+  const k = state.svSortKey; const dir = state.svSortDir;
+  const val = (x) => {
+    const v = svInfo(x.url);
+    if (k === 'title') return x.title || '';
+    if (k === 'category') return t('cat_' + x.category);
+    if (k === 'usedBytes') return x.usedBytes;
+    return v ? v[k] : null;
+  };
+  return [...list].sort((a2, b2) => {
+    const va = val(a2); const vb = val(b2);
+    if ((va === null || va === undefined) && vb !== null && vb !== undefined) return 1;
+    if ((vb === null || vb === undefined) && va !== null && va !== undefined) return -1;
+    const c = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va || '').localeCompare(String(vb || ''), lang, { numeric: true });
+    return c * dir || b2.usedBytes - a2.usedBytes;
+  });
+}
+
+/** Summary of one site's libraries: count, versioning on/off/mixed, limit range, version overhead, recycle bin. */
+function svInfo(url) {
+  const r = state.siteVer.get(url);
+  if (!r || !r.libraries) return null;
+  const libs = r.libraries;
+  const on = libs.filter((l) => l.versioning);
+  const lims = on.map((l) => l.majorLimit).filter((n) => n > 0);
+  const minors = on.filter((l) => l.minor).map((l) => l.minorLimit);
+  return {
+    libCount: libs.length,
+    versioning: !libs.length ? '' : on.length === libs.length ? 'on' : on.length ? 'mixed' : 'off',
+    minLimit: lims.length ? Math.min(...lims) : null,
+    maxLimit: lims.length ? Math.max(...lims) : null,
+    minorLimit: minors.length ? Math.max(...minors) : null,
+    overhead: libs.reduce((sum, l) => sum + (l.metrics ? Math.max(0, l.metrics.totalBytes - l.metrics.streamBytes) : 0), 0),
+    binBytes: r.recycleBin ? r.recycleBin.firstBytes + r.recycleBin.secondBytes : null,
+  };
+}
+
+function syncSitesField() {
+  if (state.svSel.size) el.cleanSites.value = [...state.svSel].join(', ');
+  renderCleanControls();
+}
+
+function svToggle(url, on) {
+  if (on) state.svSel.add(url); else state.svSel.delete(url);
+  syncSitesField();
+}
+
+function libCells(tr, l) {
+  tr.appendChild(td('c-num', fmt(l.metrics ? l.metrics.fileCount : l.itemCount)));
+  tr.appendChild(td('c-vb', l.versioning ? (l.minor ? t('major_minor') : t('major_only')) : t('off')));
+  tr.appendChild(td('c-num', l.versioning ? fmt(l.majorLimit) : '–'));
+  tr.appendChild(td('c-num', l.versioning && l.minor ? fmt(l.minorLimit) : '–'));
+  tr.appendChild(td('c-num', l.metrics ? bytes(Math.max(0, l.metrics.totalBytes - l.metrics.streamBytes)) : '–', t('overhead_title')));
+}
+
+function renderLibraries() {
+  const list = svSites();
+  const frag = document.createDocumentFragment();
+  const LIMIT = 2000;
+  for (const x of list.slice(0, LIMIT)) {
+    const r = state.siteVer.get(x.url);
+    const v = svInfo(x.url);
+    const open = state.expanded.has(x.url);
+    const tr = document.createElement('tr');
+    if (state.svSel.has(x.url)) tr.classList.add('selected');
+    const sel = td('c-sel');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = state.svSel.has(x.url);
+    cb.setAttribute('aria-label', x.title);
+    cb.addEventListener('change', () => { svToggle(x.url, cb.checked); tr.classList.toggle('selected', cb.checked); el.libAll.checked = false; });
+    sel.appendChild(cb);
+    tr.appendChild(sel);
+    const name = td('c-title', null, x.url);
+    const tw = document.createElement('button');
+    tw.type = 'button';
+    tw.className = 'twisty' + (open ? ' open' : '');
+    tw.textContent = '▸';
+    tw.disabled = !(r && r.libraries && r.libraries.length);
+    tw.setAttribute('aria-label', t('show_libraries'));
+    tw.setAttribute('aria-expanded', String(open));
+    tw.addEventListener('click', () => { open ? state.expanded.delete(x.url) : state.expanded.add(x.url); renderLibraries(); });
+    const nm = document.createElement('span');
+    nm.textContent = x.title;
+    const u = document.createElement('a');
+    u.className = 'sub-url';
+    u.textContent = x.url.replace(/^https:\/\//, '');
+    u.addEventListener('click', () => jb.openUrl(x.url));
+    const wrap = document.createElement('div');
+    wrap.className = 'namecell';
+    const txt = document.createElement('div');
+    txt.append(nm, u);
+    wrap.append(tw, txt);
+    name.appendChild(wrap);
+    tr.appendChild(name);
+    const ct = td('c-cat');
+    const tag = document.createElement('span');
+    tag.className = 'tag ' + x.category;
+    tag.textContent = t('cat_' + x.category);
+    ct.appendChild(tag);
+    tr.appendChild(ct);
+    tr.appendChild(td('c-num', bytes(x.usedBytes)));
+    if (r && r.loading) {
+      const c = td('muted', t('sv_loading'));
+      c.colSpan = 6;
+      tr.appendChild(c);
+    } else if (r && r.error) {
+      const c = td('err-text', `${r.status ? 'HTTP ' + r.status + ' · ' : ''}${r.error}`, r.error);
+      c.colSpan = 6;
+      tr.appendChild(c);
+    } else if (!v) {
+      const c = td('muted', t('sv_not_loaded'));
+      c.colSpan = 6;
+      tr.appendChild(c);
+    } else {
+      tr.appendChild(td('c-num', fmt(v.libCount)));
+      tr.appendChild(td('c-vb', v.versioning ? t('vs_' + v.versioning) : '–'));
+      tr.appendChild(td('c-num', v.maxLimit === null ? '–' : v.minLimit === v.maxLimit ? fmt(v.maxLimit) : `${fmt(v.minLimit)}–${fmt(v.maxLimit)}`));
+      tr.appendChild(td('c-num', v.minorLimit === null ? '–' : fmt(v.minorLimit)));
+      tr.appendChild(td('c-num', bytes(v.overhead), t('overhead_title')));
+      const bc = td('c-bin');
+      if (v.binBytes !== null) {
+        const sp = document.createElement('span');
+        sp.textContent = bytes(v.binBytes) + (r.recycleBin.truncated ? '+' : '');
+        bc.appendChild(sp);
+        if (v.binBytes > 0) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn tiny';
+          b.textContent = t('bin_empty');
+          b.disabled = Boolean(state.busy);
+          b.addEventListener('click', () => emptyBin(x.url));
+          bc.appendChild(b);
+        }
+      } else bc.textContent = '–';
+      tr.appendChild(bc);
+    }
+    frag.appendChild(tr);
+    if (open && r && r.libraries) {
+      for (const l of r.libraries) {
+        const key = `${x.url}|${l.id}`;
+        const lr = document.createElement('tr');
+        lr.className = 'child' + (state.libSel.has(key) ? ' selected' : '');
+        const lsel = td('c-sel');
+        const lcb = document.createElement('input');
+        lcb.type = 'checkbox';
+        lcb.checked = state.libSel.has(key);
+        lcb.setAttribute('aria-label', l.title);
+        lcb.addEventListener('change', () => { lcb.checked ? state.libSel.add(key) : state.libSel.delete(key); lr.classList.toggle('selected', lcb.checked); renderCleanControls(); });
+        lsel.appendChild(lcb);
+        lr.appendChild(lsel);
+        const ln = td('c-title child-name', l.title, l.url);
+        ln.colSpan = 3;
+        lr.appendChild(ln);
+        libCells(lr, l);
+        lr.appendChild(td('c-bin'));
+        frag.appendChild(lr);
+      }
+    }
+  }
+  el.libRows.replaceChildren(frag);
+  el.libEmpty.innerHTML = '';
+  el.libEmpty.hidden = list.length > 0;
+  if (!list.length) {
+    const p = document.createElement('p');
+    const st = document.createElement('strong');
+    st.textContent = state.inv ? t('no_match') : t('libs_empty');
+    p.append(st, document.createTextNode(state.inv ? '' : t('libs_empty_sub')));
+    el.libEmpty.appendChild(p);
+  }
+  const loaded = list.filter((x) => svInfo(x.url)).length;
+  const hidden = state.inv ? state.inv.sites.filter((x) => x.concealed).length : 0;
+  $('svCount').textContent = state.inv
+    ? t('sv_count', { shown: fmt(list.length), loaded: fmt(loaded), sel: fmt(state.svSel.size) }) + (hidden ? ` · ${t('sv_hidden', { n: fmt(hidden) })}` : '') + (list.length > LIMIT ? ` · ${t('shown_first', { n: fmt(LIMIT) })}` : '')
+    : '';
+  el.libAll.checked = list.length > 0 && list.every((x) => state.svSel.has(x.url));
+  document.querySelectorAll('#libTable th.sortable').forEach((th) => {
+    if (th.dataset.key === state.svSortKey) th.setAttribute('aria-sort', state.svSortDir === 1 ? 'ascending' : 'descending');
+    else th.removeAttribute('aria-sort');
+  });
+  renderCleanControls();
+}
+
+$('svFilter').addEventListener('input', renderLibraries);
+document.querySelectorAll('input[name="svcat"]').forEach((r) => r.addEventListener('change', renderLibraries));
+document.querySelectorAll('#libTable th.sortable button').forEach((b) => b.addEventListener('click', () => {
+  const k = b.parentElement.dataset.key;
+  if (state.svSortKey === k) state.svSortDir *= -1;
+  else { state.svSortKey = k; state.svSortDir = ['title', 'category', 'versioning'].includes(k) ? 1 : -1; }
+  renderLibraries();
+}));
+el.libAll.addEventListener('change', () => {
+  for (const x of svSites()) el.libAll.checked ? state.svSel.add(x.url) : state.svSel.delete(x.url);
+  syncSitesField();
+  renderLibraries();
+});
+
+/** Which sites "Load version settings" works on: selection, else the site field, else all shown. */
+async function sitesToLoad() {
+  if (state.svSel.size) return [...state.svSel];
+  const typed = cleanSiteList();
+  if (typed.length) return typed;
+  const all = svSites().map((x) => x.url);
+  if (all.length > 25) {
+    const ok = await modal({ title: t('sv_load_all_title', { n: fmt(all.length) }), text: t('sv_load_all_text'), ok: t('sv_load_all_ok') });
+    if (!ok) return [];
+  }
+  return all;
+}
+
 el.libBtn.addEventListener('click', async () => {
-  const sites = needSites();
-  if (!sites.length) return;
+  if (!state.inv) { setStatus(() => t('err_no_inventory'), true); return; }
   document.querySelector('input[name="sub"][value="libraries"]').checked = true;
-  state.libs = [];
-  state.libSel.clear();
   renderCleanup();
+  const sites = await sitesToLoad();
+  if (!sites.length) return;
+  await loadVersionSettings(sites);
+});
+
+async function loadVersionSettings(sites) {
+  for (const u of sites) state.siteVer.set(u, { loading: true });
+  renderLibraries();
   setStatus(() => t('st_libs_loading'));
   running.libs = true;
   const res = await jb.loadLibraries(sites);
   running.libs = false;
-  if (!res.ok) { setStatus(() => (res.code === 'cancelled' ? t('st_stopped') : errorText(res)), res.code !== 'cancelled'); renderCleanup(); return; }
-  state.libs = res.results;
-  const n = state.libs.reduce((s, r) => s + (r.libraries ? r.libraries.length : 0), 0);
-  const errs = state.libs.filter((r) => r.error);
-  setStatus(() => t('st_libs_done', { n: fmt(n), sites: fmt(state.libs.length) }) + (errs.length ? ` · ${errs[0].site}: ${errs[0].error}` : ''), errs.length > 0);
-  renderCleanup();
-});
-
-function renderLibraries() {
-  const frag = document.createDocumentFragment();
-  let rows = 0;
-  for (const r of state.libs) {
-    if (r.error) {
-      const tr = document.createElement('tr');
-      tr.appendChild(td('c-sel'));
-      tr.appendChild(td('c-site', r.site.replace(/^https:\/\//, ''), r.site));
-      const c = td('err-text', r.error);
-      c.colSpan = 7;
-      tr.appendChild(c);
-      frag.appendChild(tr);
-      continue;
-    }
-    for (const l of r.libraries) {
-      rows++;
-      const key = `${r.site}|${l.id}`;
-      const tr = document.createElement('tr');
-      if (state.libSel.has(key)) tr.classList.add('selected');
-      const sel = td('c-sel');
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.checked = state.libSel.has(key);
-      cb.addEventListener('change', () => { cb.checked ? state.libSel.add(key) : state.libSel.delete(key); tr.classList.toggle('selected', cb.checked); renderCleanControls(); });
-      sel.appendChild(cb);
-      tr.appendChild(sel);
-      const sc = td('c-site', null, r.site);
-      const a = document.createElement('a');
-      a.textContent = r.site.replace(/^https:\/\//, '');
-      a.addEventListener('click', () => jb.openUrl(r.site));
-      sc.appendChild(a);
-      tr.appendChild(sc);
-      tr.appendChild(td('c-lib', l.title, l.url));
-      tr.appendChild(td('c-num', fmt(l.metrics ? l.metrics.fileCount : l.itemCount)));
-      tr.appendChild(td('c-num', l.metrics ? bytes(l.metrics.totalBytes) : '–'));
-      const over = l.metrics ? Math.max(0, l.metrics.totalBytes - l.metrics.streamBytes) : null;
-      tr.appendChild(td('c-num', over === null ? '–' : bytes(over), t('overhead_title')));
-      tr.appendChild(td('c-num', l.versioning ? (l.minor ? t('major_minor') : t('major_only')) : t('off')));
-      tr.appendChild(td('c-num', l.versioning ? fmt(l.majorLimit) : '–'));
-      tr.appendChild(td('c-num', l.versioning && l.minor ? fmt(l.minorLimit) : '–'));
-      frag.appendChild(tr);
-    }
-  }
-  el.libRows.replaceChildren(frag);
-  el.libEmpty.hidden = rows > 0 || state.libs.length > 0;
-  el.libEmpty.innerHTML = '';
-  if (!state.libs.length) {
-    const p = document.createElement('p');
-    const s = document.createElement('strong');
-    s.textContent = t('libs_empty');
-    p.append(s, document.createTextNode(t('libs_empty_sub')));
-    el.libEmpty.appendChild(p);
-  }
-  el.libAll.checked = rows > 0 && state.libs.every((r) => !r.libraries || r.libraries.every((l) => state.libSel.has(`${r.site}|${l.id}`)));
-  // prullenbakken
-  const bins = $('bins');
-  bins.innerHTML = '';
-  for (const r of state.libs) {
-    if (!r.recycleBin) continue;
-    const b = r.recycleBin;
-    const d = document.createElement('div');
-    d.className = 'bin';
-    d.innerHTML = '<span class="u"></span><button class="btn tiny" type="button"></button><span class="s"></span>';
-    d.querySelector('.u').textContent = t('bin_of', { site: r.site.replace(/^https:\/\//, '') });
-    d.querySelector('.u').title = r.site;
-    d.querySelector('.s').textContent = t('bin_sizes', { first: bytes(b.firstBytes), n1: fmt(b.firstCount), second: bytes(b.secondBytes), n2: fmt(b.secondCount) }) + (b.truncated ? ' +' : '');
-    const btn = d.querySelector('.btn');
-    btn.textContent = t('bin_empty');
-    btn.disabled = Boolean(state.busy) || b.firstCount + b.secondCount === 0;
-    btn.addEventListener('click', () => emptyBin(r));
-    bins.appendChild(d);
-  }
-}
-
-el.libAll.addEventListener('change', () => {
-  for (const r of state.libs) for (const l of r.libraries || []) el.libAll.checked ? state.libSel.add(`${r.site}|${l.id}`) : state.libSel.delete(`${r.site}|${l.id}`);
+  for (const u of sites) { const r = state.siteVer.get(u); if (r && r.loading) state.siteVer.delete(u); }
+  if (res.results) for (const r of res.results) state.siteVer.set(r.site, r);
+  if (!res.ok) { setStatus(() => (res.code === 'cancelled' ? t('st_stopped') : errorText(res)), res.code !== 'cancelled'); renderLibraries(); return false; }
+  const n = res.results.reduce((sum, r) => sum + (r.libraries ? r.libraries.length : 0), 0);
+  const errs = res.results.filter((r) => r.error);
+  setStatus(() => t('st_libs_done', { n: fmt(n), sites: fmt(res.results.length) }) + (errs.length ? ` · ${t('sv_errors', { n: fmt(errs.length), first: errs[0].error })}` : ''), errs.length > 0);
   renderLibraries();
-  renderCleanControls();
-});
+  return true;
+}
 
 el.applyLimit.addEventListener('click', async () => {
   const limit = Math.max(1, Math.floor(numVal(el.newLimit, 1, 50000)));
   el.newLimit.value = limit;
-  const targets = [...state.libSel].map((k) => { const [site, listId] = k.split('|'); return { site, listId }; });
-  if (!targets.length) return;
+  // sites that are selected but not loaded yet: load them first
+  const notLoaded = [...state.svSel].filter((u) => !svInfo(u));
+  if (notLoaded.length && !(await loadVersionSettings(notLoaded))) return;
+  const targets = [];
+  const seen = new Set();
+  const add = (site, listId) => { const k = `${site}|${listId}`; if (!seen.has(k)) { seen.add(k); targets.push({ site, listId }); } };
+  for (const u of state.svSel) for (const l of (state.siteVer.get(u) || {}).libraries || []) add(u, l.id);
+  for (const k of state.libSel) { const [site, id] = k.split('|'); add(site, id); }
+  if (!targets.length) { setStatus(() => t('sv_nothing_selected'), true); return; }
+  const siteCount = new Set(targets.map((x) => x.site)).size;
   const ok = await modal({
-    title: t('limit_title', { n: fmt(targets.length) }),
+    title: t('limit_title_sites', { n: fmt(targets.length), sites: fmt(siteCount) }),
     text: t('limit_text', { limit: fmt(limit) }) + (limit < 100 ? ' ' + t('limit_low') : ''),
     warn: limit < 100,
     ok: t('apply'),
   });
   if (!ok) return;
-  const res = await jb.setLimits({ targets, enable: true, majorLimit: limit, minorLimit: el.newMinor.checked ? Math.min(limit, 500) : null });
+  const minor = el.newMinor.checked ? Math.min(limit, 500) : null;
+  const res = await jb.setLimits({ targets, enable: true, majorLimit: limit, minorLimit: minor });
   if (!res.ok) { setStatus(() => errorText(res), true); return; }
   const failed = res.results.filter((r) => !r.ok);
   for (const r of res.results) {
     if (!r.ok) continue;
-    const site = state.libs.find((x) => x.site === r.site);
-    const lib = site && site.libraries && site.libraries.find((l) => l.id === r.listId);
-    if (lib) { lib.versioning = true; lib.majorLimit = limit; if (el.newMinor.checked && lib.minor) lib.minorLimit = Math.min(limit, 500); }
+    const lib = ((state.siteVer.get(r.site) || {}).libraries || []).find((l) => l.id === r.listId);
+    if (lib) { lib.versioning = true; lib.majorLimit = limit; if (minor !== null && lib.minor) lib.minorLimit = minor; }
   }
   setStatus(() => t('st_limit_done', { n: fmt(res.results.length - failed.length) }) + (failed.length ? ` · ${t('st_limit_failed', { n: fmt(failed.length), first: failed[0].error })}` : ''), failed.length > 0);
   renderLibraries();
 });
 
-async function emptyBin(r) {
-  const b = r.recycleBin;
+async function emptyBin(site) {
+  const r = state.siteVer.get(site);
+  const b = r && r.recycleBin;
+  if (!b) return;
   const ok = await modal({
     title: t('bin_title'),
-    text: t('bin_text', { site: r.site, size: bytes(b.firstBytes + b.secondBytes), n: fmt(b.firstCount + b.secondCount) }),
+    text: t('bin_text', { site, size: bytes(b.firstBytes + b.secondBytes), n: fmt(b.firstCount + b.secondCount) }),
     warn: true,
     ok: t('bin_empty'),
     danger: true,
   });
   if (!ok) return;
-  const res = await jb.emptyBin(r.site);
+  const res = await jb.emptyBin(site);
   if (!res.ok) { setStatus(() => errorText(res), true); return; }
   r.recycleBin = res.recycleBin || { firstBytes: 0, secondBytes: 0, firstCount: 0, secondCount: 0 };
   setStatus(() => t('st_bin_done', { size: bytes(b.firstBytes + b.secondBytes) }));
@@ -1241,6 +1435,7 @@ function exportCsv(name, columns, rows) {
 /* ======================= gebeurtenissen uit het hoofdproces ======================= */
 const PHASES = ['quota', 'sites', 'reports', 'names', 'onedrive', 'groups'];
 let renderPending = false;
+let libRenderPending = false;
 // progress messages can arrive after the final result; ignore them once an action has finished
 const running = { scan: false, delete: false, libs: false };
 jb.onEvent((ev) => {
@@ -1275,9 +1470,14 @@ jb.onEvent((ev) => {
       }
       renderOverview();
       renderSites();
+      renderLibraries();
       break;
     case 'libs:progress':
       if (!running.libs) break;
+      if (ev.result) {
+        state.siteVer.set(ev.result.site, ev.result);
+        if (!libRenderPending) { libRenderPending = true; setTimeout(() => { libRenderPending = false; renderLibraries(); }, 300); }
+      }
       setProgress(ev.done / ev.total);
       setStatus(() => t('st_libs_progress', { done: fmt(ev.done), total: fmt(ev.total) }));
       break;
