@@ -46,19 +46,28 @@ jobs:
             echo "build=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # macOS arm64 runners are sometimes not available ("not acquired ... capacity constraints"), so the
+  # DMG is also built on an Intel runner (electron-builder builds the arm64 app there too). The
+  # publish job takes the Apple Silicon runner's DMG when it is there, otherwise the Intel one.
   mac:
     needs: test
     if: needs.test.outputs.build == 'true'
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: Build DMG (ad-hoc signed)
+      - name: Build DMG for Apple Silicon (ad-hoc signed)
         run: npm run dist:mac -- -c.mac.identity=- -c.mac.hardenedRuntime=false
       - run: codesign --verify --deep --strict --verbose=2 "release/mac-arm64/Johnny Bravo SharePoint Cost Management.app"
       - name: App starts (catches signing / library loading errors)
+        if: runner.arch == 'ARM64'
         run: |
           APP="release/mac-arm64/Johnny Bravo SharePoint Cost Management.app/Contents/MacOS/Johnny Bravo SharePoint Cost Management"
           "$APP" > app.log 2>&1 &
@@ -66,7 +75,9 @@ jobs:
           sleep 15
           if kill -0 $PID 2>/dev/null; then echo "App is running"; kill $PID; else echo "App exited early:"; cat app.log; exit 1; fi
       - uses: actions/upload-artifact@v4
-        with: { name: mac, path: release/*.dmg }
+        with:
+          name: mac-${{ matrix.runner }}
+          path: release/*.dmg
 
   windows:
     needs: test
@@ -88,12 +99,20 @@ jobs:
 
   publish:
     needs: [test, mac, windows]
-    # publish what was built, even if one platform failed (rerun the workflow later to add it)
-    if: always() && needs.test.outputs.build == 'true' && (needs.mac.result == 'success' || needs.windows.result == 'success')
+    # publish what was built, even if a platform failed (run the workflow again later to add it)
+    if: always() && needs.test.outputs.build == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: dist, merge-multiple: true }
+        with: { path: built }
+      - name: Collect files
+        run: |
+          mkdir dist
+          cp built/win-*/*.exe dist/ 2>/dev/null || true
+          if ls built/mac-macos-latest/*.dmg >/dev/null 2>&1; then cp built/mac-macos-latest/*.dmg dist/
+          elif ls built/mac-macos-15-intel/*.dmg >/dev/null 2>&1; then cp built/mac-macos-15-intel/*.dmg dist/; fi
+          ls -la dist
+          [ -n "$(ls dist)" ] || { echo "Nothing was built"; exit 1; }
       - name: Checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
