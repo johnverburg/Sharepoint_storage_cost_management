@@ -69,6 +69,11 @@ Reports).
 The Overview shows a **Data sources** card with, per source, how many items it returned or the
 error it gave; **Copy details** puts that on the clipboard.
 
+- *Sign-in token for the admin centre* shows what your token holds (permissions, admin role) and
+  the verdict. A bare `403 FORBIDDEN` from SharePoint while Microsoft Graph works means SharePoint
+  blocks the app itself: access control for unmanaged devices or network locations (SharePoint
+  admin centre > Policies > Access control) or a Conditional Access policy with app-enforced
+  restrictions / compliant device. The Entra sign-in log for the app shows which policy applied.
 - *All sites (admin API)* or *Admin centre site list* fails with 401/403: the signed-in account is
   not a SharePoint Administrator, or the app has no consent for SharePoint `AllSites.FullControl`.
   The app then uses the usage reports.

@@ -3,7 +3,7 @@ const { app, BrowserWindow, ipcMain, nativeTheme, Menu, dialog, shell, safeStora
 const path = require('path');
 const fs = require('fs');
 const { Store } = require('./lib/store');
-const { Auth, parseTenantUrl } = require('./lib/auth');
+const { Auth, parseTenantUrl, tokenInfo } = require('./lib/auth');
 const { createClient, CancelToken } = require('./lib/http');
 const { Engine, publicEntry } = require('./lib/engine');
 const rules = require('./lib/rules');
@@ -68,7 +68,10 @@ function makeClient() {
 function settings() { return store.settings(); }
 
 function setupEngine() {
-  engine = new Engine({ client: makeClient(), settings, log });
+  engine = new Engine({
+    client: makeClient(), settings, log,
+    inspectToken: isDemo ? null : async (url) => tokenInfo(await auth.getToken(url, { interactive: false })),
+  });
   engine.on('phase', (p) => send('inv:phase', p));
   engine.on('libs', (p) => send('libs:progress', p));
   engine.on('scan', (p) => send('scan:progress', p));

@@ -384,6 +384,29 @@ test('updater removes leftovers of earlier updates and names (macOS)', () => {
   fs.rmSync(d, { recursive: true, force: true });
 });
 
+test('admin failure explained: bare 403 = blocked, missing role, missing scope', async () => {
+  const { tokenInfo } = require('./lib/auth');
+  const jwt = (claims) => 'x.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.y';
+  const info = tokenInfo(jwt({ aud: 'https://x-admin.sharepoint.com', scp: 'AllSites.FullControl', wids: ['f28a1f50-f6e7-4571-818b-6a12f2af6b6c'] }));
+  assert.deepStrictEqual(info.adminRoles, ['SharePoint Administrator']);
+  const run = async (claims, body) => {
+    const client = createClient({
+      getToken: async () => 't',
+      fetchImpl: async (url) => {
+        if (/x-admin/.test(url)) return fakeRes(403, body);
+        if (/beta\/reports/.test(url)) return fakeRes(200, { value: [{ siteId: 'aaaaaaaa-0000-0000-0000-000000000001', siteUrl: '', storageUsedInBytes: 5, rootWebTemplate: 'Team Site' }] });
+        return fakeRes(404, '');
+      },
+    });
+    const e = new Engine({ client, settings: () => rules.mergeSettings({}), inspectToken: async () => tokenInfo(jwt(claims)) });
+    return (await e.refresh(parseTenantUrl('https://x.sharepoint.com'))).verdict;
+  };
+  assert.strictEqual(await run({ scp: 'AllSites.FullControl', wids: ['f28a1f50-f6e7-4571-818b-6a12f2af6b6c'] }, '403 FORBIDDEN'), 'blocked');
+  assert.strictEqual(await run({ scp: 'AllSites.FullControl', wids: ['b79fbf4d-3ef9-4689-8143-76b194e85509'] }, '403 FORBIDDEN'), 'no_role');
+  assert.strictEqual(await run({ scp: 'User.Read', wids: [] }, '403 FORBIDDEN'), 'no_scope');
+  assert.strictEqual(await run({ scp: 'AllSites.FullControl', wids: ['62e90394-69f5-4237-9190-012177145e10'] }, { error: { message: 'Access denied.' } }), 'denied');
+});
+
 (async () => {
   for (const t of tests) {
     try { await t.fn(); passed++; console.log(`  ok  ${t.name}`); }

@@ -418,11 +418,12 @@ function renderOverview() {
   }
   // banner: why names are missing and how to get them
   const banner = $('nameBanner');
-  banner.hidden = inv.adminAccess || !unnamed.length;
+  banner.hidden = inv.adminAccess;
   if (!banner.hidden) {
     const adm = (inv.diag || []).find((d) => d.id === 'admin_sites');
     banner.querySelector('.b-title').textContent = t('banner_title', { n: fmt(unnamed.length) });
-    banner.querySelector('.b-text').textContent = adm && (adm.status === 401 || adm.status === 403) ? t('banner_403') : t('banner_other', { error: (adm && adm.message) || '' });
+    const verdict = inv.verdict;
+    banner.querySelector('.b-text').textContent = verdict ? t('banner_' + verdict) : adm && (adm.status === 401 || adm.status === 403) ? t('banner_403') : t('banner_other', { error: (adm && adm.message) || '' });
   }
   renderTrend();
   $('diagList').replaceWith(Object.assign(diagList(inv.diag), { id: 'diagList' }));
@@ -447,6 +448,19 @@ function diagList(diag) {
     li.innerHTML = '<span class="ic"></span><span class="n"></span><span class="m"></span>';
     li.querySelector('.ic').textContent = d.ok ? '✓' : '✕';
     li.querySelector('.n').textContent = t('diag_' + d.id);
+    if (d.id === 'token') {
+      const i = d.info;
+      li.className = d.verdict && d.verdict !== 'denied' ? 'bad' : 'ok';
+      li.querySelector('.ic').textContent = li.className === 'bad' ? '✕' : 'ℹ';
+      li.querySelector('.m').textContent = !i ? (d.message || '–') : t('token_line', {
+        scopes: i.scopes.join(', ') || '–',
+        roles: i.adminRoles === null ? t('token_roles_unknown') : i.adminRoles.join(', ') || t('token_no_role'),
+        device: i.deviceId ? t('yes') : t('no'),
+        user: i.upn || '–',
+      }) + (d.verdict ? ' — ' + t('verdict_' + d.verdict) : '');
+      ul.appendChild(li);
+      continue;
+    }
     li.querySelector('.m').textContent = d.ok
       ? t('diag_count', { n: fmt(d.count || 0) })
       : `${d.status ? 'HTTP ' + d.status + ' · ' : ''}${d.message || ''}${d.status === 401 || d.status === 403 ? ' — ' + t('diag_hint_' + (d.id.startsWith('admin') || d.id === 'quota' ? 'admin' : d.id.startsWith('report') ? 'reports' : 'graph')) : ''}`;
@@ -1166,7 +1180,8 @@ function renderLibraries() {
       c.colSpan = 6;
       tr.appendChild(c);
     } else if (r && r.error) {
-      const c = td('err-text', `${r.status ? 'HTTP ' + r.status + ' · ' : ''}${r.error}`, r.error);
+      const bare = r.status === 403 && /^\s*403 forbidden\s*$/i.test(r.error || '');
+      const c = td('err-text', `${r.status ? 'HTTP ' + r.status + ' · ' : ''}${bare ? t('verdict_blocked') : r.error}`, r.error);
       c.colSpan = 6;
       tr.appendChild(c);
     } else if (!v) {
