@@ -410,7 +410,8 @@ ipcMain.handle('auth:connect', async (_e, { url }) => {
   try {
     isDemo = false;
     useAuth(s, parsed);
-    await auth.restore();
+    if (auth === authApp) await auth.signIn(); // app-only: always fresh tokens on Connect (new permissions)
+    else await auth.restore();
     if (!auth.status().signedIn) {
       if (auth === authUser) send('auth:browser', {});
       await auth.signIn({ rootUrl: parsed.rootUrl });
