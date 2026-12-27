@@ -22,5 +22,9 @@ contextBridge.exposeInMainWorld('jb', {
   setLanguage: call('lang:set'),
   updatePrompt: call('update:prompt'),
   updateCheck: call('update:check'),
+  certStatus: call('cert:status'),
+  certGenerate: call('cert:generate'),
+  certExport: call('cert:export'),
+  certImport: call('cert:import'),
   onEvent: (cb) => ipcRenderer.on('evt', (_e, data) => cb(data)),
 });

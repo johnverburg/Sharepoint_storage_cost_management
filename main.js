@@ -3,7 +3,8 @@ const { app, BrowserWindow, ipcMain, nativeTheme, Menu, dialog, shell, safeStora
 const path = require('path');
 const fs = require('fs');
 const { Store } = require('./lib/store');
-const { Auth, parseTenantUrl, tokenInfo } = require('./lib/auth');
+const { Auth, AppOnlyAuth, parseTenantUrl, tokenInfo } = require('./lib/auth');
+const certs = require('./lib/cert');
 const { createClient, CancelToken } = require('./lib/http');
 const { Engine, publicEntry } = require('./lib/engine');
 const rules = require('./lib/rules');
@@ -26,7 +27,9 @@ let win = null;
 let tray = null;
 let quitting = false;
 let store;
-let auth;
+let auth; // the active sign-in (authUser or authApp)
+let authUser; // your account, browser sign-in
+let authApp; // app-only with certificate
 let engine;
 let tenant = null; // parsed tenant URL (or demo)
 let isDemo = false;
@@ -294,6 +297,73 @@ async function refreshInventory() {
   return res;
 }
 
+/* ---------------- app-only certificate ---------------- */
+
+const CERT_FILE = 'app-cert.bin';
+function loadCert() {
+  try {
+    const f = path.join(app.getPath('userData'), CERT_FILE);
+    if (!fs.existsSync(f)) return null;
+    const c = JSON.parse(protect.decrypt(fs.readFileSync(f)));
+    return { ...c, ...certs.info(c.certPem) };
+  } catch (err) { log('certificate unreadable: ' + err.message); return null; }
+}
+function saveCert(c) {
+  fs.writeFileSync(path.join(app.getPath('userData'), CERT_FILE), protect.encrypt(JSON.stringify({ certPem: c.certPem, keyPem: c.keyPem })), { mode: 0o600 });
+}
+function certPublic(c) {
+  return c ? { subject: c.subject, validFrom: c.validFrom, validTo: c.validTo, thumbprintSha1: c.thumbprintSha1, thumbprintSha256: c.thumbprintSha256 } : null;
+}
+
+/** Picks and configures the sign-in that the settings ask for. Throws with a code when something is missing. */
+function useAuth(s, parsed) {
+  const authority = (s.tenantId || '').trim() || parsed.defaultAuthority;
+  if (s.authMode === 'apponly') {
+    const clientId = (s.appClientId || s.clientId || '').trim();
+    if (!/^[0-9a-f-]{36}$/i.test(clientId)) throw Object.assign(new Error('no client id'), { code: 'no_client_id' });
+    const cert = loadCert();
+    if (!cert) throw Object.assign(new Error('no certificate'), { code: 'no_certificate' });
+    authApp.configure({ clientId, authority, certificate: cert });
+    auth = authApp;
+  } else {
+    if (!/^[0-9a-f-]{36}$/i.test((s.clientId || '').trim())) throw Object.assign(new Error('no client id'), { code: 'no_client_id' });
+    authUser.configure({ clientId: s.clientId.trim(), authority });
+    auth = authUser;
+  }
+  return auth;
+}
+
+ipcMain.handle('cert:status', async () => ({ ok: true, cert: certPublic(loadCert()) }));
+
+ipcMain.handle('cert:generate', async () => {
+  try {
+    const c = certs.generate({ years: 2 });
+    saveCert(c);
+    return { ok: true, cert: certPublic(c) };
+  } catch (err) { return errOut(err); }
+});
+
+ipcMain.handle('cert:export', async () => {
+  const c = loadCert();
+  if (!c) return { ok: false, code: 'no_certificate' };
+  const { canceled, filePath } = await dialog.showSaveDialog(win, { defaultPath: 'Johnny-Bravo-SharePoint-Cost-Management.cer', filters: [{ name: 'Certificate', extensions: ['cer'] }] });
+  if (canceled || !filePath) return { ok: false, code: 'cancelled' };
+  fs.writeFileSync(filePath, certs.toDer(c.certPem));
+  return { ok: true, path: filePath };
+});
+
+ipcMain.handle('cert:import', async (_e, { password }) => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'PFX / P12', extensions: ['pfx', 'p12'] }] });
+  if (canceled || !filePaths.length) return { ok: false, code: 'cancelled' };
+  try {
+    const c = certs.importPfx(fs.readFileSync(filePaths[0]), password || '');
+    saveCert(c);
+    return { ok: true, cert: certPublic(c) };
+  } catch (err) {
+    return { ok: false, code: err.code || 'pfx_invalid', error: String(err.message || err).slice(0, 300) };
+  }
+});
+
 /* ---------------- IPC ---------------- */
 
 ipcMain.handle('init', async () => {
@@ -313,6 +383,13 @@ ipcMain.handle('init', async () => {
 ipcMain.handle('settings:save', async (_e, next) => {
   const prev = settings();
   const saved = store.saveSettings(next);
+  if (['authMode', 'clientId', 'appClientId', 'tenantId'].some((k) => prev[k] !== saved[k]) && tenant && !isDemo) {
+    // another way of signing in: the current connection no longer applies
+    tenant = null;
+    engine.inventory = null;
+    setupEngine();
+    send('auth:reset', {});
+  }
   if (JSON.stringify(prev.monitor) !== JSON.stringify(saved.monitor)) { scheduleMonitor(); updateTray(); applyLoginItem(); }
   const inv = engine.reevaluate();
   return { ok: true, settings: saved, inventory: inv };
@@ -330,18 +407,13 @@ ipcMain.handle('auth:connect', async (_e, { url }) => {
   }
   let parsed;
   try { parsed = parseTenantUrl(url); } catch (err) { return errOut(err); }
-  if (!s.clientId || !/^[0-9a-f-]{36}$/i.test(s.clientId.trim())) return { ok: false, code: 'no_client_id' };
-  const authority = (s.tenantId || '').trim() || parsed.defaultAuthority;
   try {
     isDemo = false;
-    auth.configure({ clientId: s.clientId.trim(), authority });
+    useAuth(s, parsed);
     await auth.restore();
-    const sameTenant = tenant && tenant.tenant === parsed.tenant;
-    if (!auth.status().signedIn || !sameTenant) {
-      if (!auth.status().signedIn) {
-        send('auth:browser', {});
-        await auth.signIn({ rootUrl: parsed.rootUrl });
-      }
+    if (!auth.status().signedIn) {
+      if (auth === authUser) send('auth:browser', {});
+      await auth.signIn({ rootUrl: parsed.rootUrl });
     }
     tenant = parsed;
     setupEngine();
@@ -562,21 +634,23 @@ app.whenReady().then(async () => {
   if (!process.env.JB_USERDATA) migrateOldSettings();
   store = new Store(app.getPath('userData'));
   Object.assign(transport, store.read('transport.json', {}) || {});
-  auth = new Auth({
+  authUser = new Auth({
     cacheFile: path.join(app.getPath('userData'), 'token-cache.bin'),
     protect,
     openBrowser: async (url) => { await shell.openExternal(url); },
     log,
   });
+  authApp = new AppOnlyAuth({ log });
+  auth = authUser;
   setupEngine();
   app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: 'Johnny Bravo' });
 
   // silently restore an earlier sign-in for the saved URL
   const s = settings();
-  if (s.url && s.url !== 'demo' && s.clientId) {
+  if (s.url && s.url !== 'demo') {
     try {
       const parsed = parseTenantUrl(s.url);
-      auth.configure({ clientId: s.clientId.trim(), authority: (s.tenantId || '').trim() || parsed.defaultAuthority });
+      useAuth(s, parsed);
       if (await auth.restore()) { tenant = parsed; setupEngine(); }
     } catch (err) { log('restore: ' + err.message); }
   }

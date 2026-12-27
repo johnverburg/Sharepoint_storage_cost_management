@@ -102,6 +102,7 @@ function errorText(res) {
   const msg = res.error || '';
   if (/user_cancelled|access_denied|AADSTS65004|authentication_canceled/i.test(msg)) return t('err_cancelled_login');
   if (/AADSTS700016/i.test(msg)) return t('err_app_not_found');
+  if (/AADSTS700027|AADSTS700024|AADSTS7000215|client assertion|key was not found/i.test(msg)) return t('err_cert_not_registered');
   if (/AADSTS50011|redirect/i.test(msg) && /AADSTS/.test(msg)) return t('err_redirect');
   if (/AADSTS65001|consent/i.test(msg)) return t('err_consent');
   return I18N.en[key] ? t(key, { error: msg }) : t('err_unknown', { error: msg });
@@ -113,7 +114,7 @@ function renderConn() {
   el.connChip.classList.toggle('ok', connected());
   el.connChip.classList.toggle('err', !connected() && Boolean(state.settings && state.settings.url));
   if (state.demo) el.connLabel.textContent = t('conn_demo');
-  else if (connected()) el.connLabel.textContent = `${state.auth.username || state.auth.name} · ${state.tenant}`;
+  else if (connected()) el.connLabel.textContent = state.auth.appOnly ? `${t('auth_apponly')} · ${state.tenant}` : `${state.auth.username || state.auth.name} · ${state.tenant}`;
   else el.connLabel.textContent = t('conn_none');
   el.connect.textContent = connected() && !urlChanged() ? t('sign_out') : t('connect');
   el.play.disabled = Boolean(state.busy) || !connected();
@@ -167,6 +168,15 @@ function applyLanguage() {
     });
     $('regSteps').appendChild(li);
   }
+  $('appSteps').innerHTML = '';
+  for (const st of I18N[lang].app_steps || I18N.en.app_steps) {
+    const li = document.createElement('li');
+    st.split(/(`[^`]+`)/).forEach((part) => {
+      if (/^`.*`$/.test(part)) { const c = document.createElement('code'); c.textContent = part.slice(1, -1); li.appendChild(c); }
+      else li.appendChild(document.createTextNode(part));
+    });
+    $('appSteps').appendChild(li);
+  }
   $('versionText').textContent = t('version_text', { v: state.version, p: state.platform === 'darwin' ? 'macOS' : state.platform === 'win32' ? 'Windows' : state.platform, a: state.arch || '' });
   el.lang.value = lang;
   document.querySelectorAll('.col-resize').forEach((h) => (h.title = t('resize_hint')));
@@ -208,7 +218,13 @@ async function connect() {
   renderUrlHint();
   if (connected() && !urlChanged()) { await signOut(); return; }
   if (!url) { state.urlError = () => t('err_url_empty'); renderUrlHint(); el.url.focus(); return; }
-  if (url.toLowerCase() !== 'demo' && !(state.settings.clientId || '').trim()) {
+  const appOnly = state.settings.authMode === 'apponly';
+  if (url.toLowerCase() !== 'demo' && appOnly && !state.cert) {
+    showTab('settings');
+    setStatus(() => t('err_no_certificate'), true);
+    return;
+  }
+  if (url.toLowerCase() !== 'demo' && !appOnly && !(state.settings.clientId || '').trim()) {
     showTab('settings');
     $('clientId').focus();
     setStatus(() => t('err_no_client_id'), true);
@@ -1378,9 +1394,38 @@ async function emptyBin(site) {
 }
 
 /* ======================= instellingen ======================= */
+function renderCert() {
+  const box = $('certInfo');
+  box.innerHTML = '';
+  const c = state.cert;
+  if (!c) { box.textContent = t('cert_none'); $('certExport').disabled = true; return; }
+  $('certExport').disabled = false;
+  const days = Math.round((new Date(c.validTo).getTime() - Date.now()) / 86400000);
+  const line = (label, value, cls) => {
+    const d = document.createElement('div');
+    d.append(document.createTextNode(label + ': '));
+    const v = document.createElement('code');
+    v.textContent = value;
+    if (cls) v.className = cls;
+    d.appendChild(v);
+    box.appendChild(d);
+  };
+  line(t('cert_subject'), c.subject);
+  line(t('cert_thumb'), c.thumbprintSha1);
+  line(t('cert_valid_to'), `${date(c.validTo)} (${t('cert_days', { n: fmt(days) })})`, days < 30 ? 'warn' : '');
+}
+
 function renderSettings() {
   const s = state.settings;
   if (!s) return;
+  const appOnly = s.authMode === 'apponly';
+  document.querySelectorAll('input[name="authmode"]').forEach((r) => (r.checked = r.value === (appOnly ? 'apponly' : 'delegated')));
+  $('delegatedBox').hidden = appOnly;
+  $('appOnlyBox').hidden = !appOnly;
+  $('clientIdField').hidden = appOnly;
+  if (document.activeElement !== $('appClientId')) $('appClientId').value = s.appClientId || '';
+  if (document.activeElement !== $('alEmailFrom')) $('alEmailFrom').value = s.alerts.emailFrom || '';
+  renderCert();
   if (document.activeElement !== $('clientId')) $('clientId').value = s.clientId;
   if (document.activeElement !== $('tenantId')) $('tenantId').value = s.tenantId;
   $('price').value = s.cost.pricePerGB;
@@ -1390,6 +1435,32 @@ function renderSettings() {
   $('odPrice').value = s.cost.oneDrivePricePerGB;
 }
 $('clientId').addEventListener('change', () => { state.settings.clientId = $('clientId').value.trim(); saveSettingsSoon(); });
+document.querySelectorAll('input[name="authmode"]').forEach((r) => r.addEventListener('change', () => { state.settings.authMode = r.value; renderSettings(); saveSettingsSoon(); }));
+$('appClientId').addEventListener('change', () => { state.settings.appClientId = $('appClientId').value.trim(); saveSettingsSoon(); });
+$('alEmailFrom').addEventListener('change', () => { state.settings.alerts.emailFrom = $('alEmailFrom').value.trim(); saveSettingsSoon(); });
+$('certGen').addEventListener('click', async () => {
+  if (state.cert) {
+    const ok = await modal({ title: t('cert_replace_title'), text: t('cert_replace_text'), ok: t('cert_generate'), warn: true });
+    if (!ok) return;
+  }
+  const res = await jb.certGenerate();
+  if (!res.ok) { setStatus(() => errorText(res), true); return; }
+  state.cert = res.cert;
+  renderCert();
+  setStatus(() => t('st_cert_created'));
+});
+$('certExport').addEventListener('click', async () => {
+  const res = await jb.certExport();
+  if (res.ok) setStatus(() => t('st_exported', { path: res.path }));
+});
+$('certImport').addEventListener('click', async () => {
+  const res = await jb.certImport({ password: $('certPw').value });
+  $('certPw').value = '';
+  if (!res.ok) { if (res.code !== 'cancelled') setStatus(() => t('err_pfx', { error: res.error || res.code }), true); return; }
+  state.cert = res.cert;
+  renderCert();
+  setStatus(() => t('st_cert_imported'));
+});
 $('tenantId').addEventListener('change', () => { state.settings.tenantId = $('tenantId').value.trim(); saveSettingsSoon(); });
 bindNum('price', () => state.settings.cost.pricePerGB, (v) => (state.settings.cost.pricePerGB = v), 0, 1000);
 bindNum('licenses', () => state.settings.cost.licenses, (v) => (state.settings.cost.licenses = Math.round(v)), 0, 10000000);
@@ -1473,6 +1544,13 @@ jb.onEvent((ev) => {
     case 'busy':
       setBusy(ev.kind);
       if (ev.kind === 'inventory') { setProgress(0.03); renderOverview(); }
+      break;
+    case 'auth:reset':
+      state.tenant = null;
+      state.auth = { signedIn: false };
+      state.inv = null;
+      renderAll();
+      setStatus(() => t('st_auth_reset'));
       break;
     case 'auth:browser':
       setStatus(() => t('st_browser'));
@@ -1609,6 +1687,7 @@ function makeResizable(table) {
   state.demo = info.demo;
   document.body.classList.add(info.platform === 'darwin' ? 'mac' : info.platform === 'win32' ? 'win' : 'linux');
   el.url.value = info.settings.url || '';
+  try { state.cert = (await jb.certStatus()).cert; } catch (_) { state.cert = null; }
   lang = initialLanguage();
   jb.setLanguage(lang);
   applyLanguage();

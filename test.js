@@ -407,6 +407,34 @@ test('admin failure explained: bare 403 = blocked, missing role, missing scope',
   assert.strictEqual(await run({ scp: 'AllSites.FullControl', wids: ['62e90394-69f5-4237-9190-012177145e10'] }, { error: { message: 'Access denied.' } }), 'denied');
 });
 
+test('app-only sign-in: certificate, client credentials per resource, verdict, mail as mailbox', async () => {
+  const { AppOnlyAuth, tokenInfo } = require('./lib/auth');
+  const certs = require('./lib/cert');
+  const c = certs.generate();
+  const calls = [];
+  const fakeMsal = {
+    ConfidentialClientApplication: class { constructor(cfg) { this.cfg = cfg; } async acquireTokenByClientCredential(req) { calls.push({ scopes: req.scopes, cert: this.cfg.auth.clientCertificate }); return { accessToken: 'tok-' + req.scopes[0], expiresOn: new Date(Date.now() + 3600e3) }; } },
+  };
+  const a = new AppOnlyAuth({ msal: fakeMsal });
+  assert.throws(() => a.configure({ clientId: 'x', authority: 't', certificate: null }), (e) => e.code === 'no_certificate');
+  a.configure({ clientId: '11111111-1111-1111-1111-111111111111', authority: 'contoso.onmicrosoft.com', certificate: c });
+  await a.signIn();
+  assert.ok(a.status().signedIn && a.status().appOnly);
+  assert.strictEqual(await a.getToken('https://contoso-admin.sharepoint.com/_api/x', { scopes: ['https://contoso-admin.sharepoint.com/AllSites.FullControl'] }), 'tok-https://contoso-admin.sharepoint.com/.default');
+  assert.strictEqual(await a.getToken('https://graph.microsoft.com/v1.0/sites', { scopes: ['Mail.Send'] }), 'tok-https://graph.microsoft.com/.default');
+  assert.strictEqual(calls[0].cert.thumbprintSha256, c.thumbprintSha256);
+  assert.ok(calls[0].cert.x5c.length > 100);
+  const jwt = (claims) => 'x.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.y';
+  const info = tokenInfo(jwt({ roles: ['Sites.Read.All'] }));
+  assert.ok(info.appOnly);
+  const client = createClient({ getToken: async () => 't', fetchImpl: async (url) => (/x-admin/.test(url) ? fakeRes(403, '403 FORBIDDEN') : /beta\/reports/.test(url) ? fakeRes(200, { value: [{ siteId: 'aaaaaaaa-0000-0000-0000-000000000001', siteUrl: '', storageUsedInBytes: 5 }] }) : fakeRes(404, '')) });
+  const e = new Engine({ client, settings: () => rules.mergeSettings({}), inspectToken: async () => info });
+  assert.strictEqual((await e.refresh(parseTenantUrl('https://x.sharepoint.com'))).verdict, 'no_app_role');
+  const sent = [];
+  await sp.sendMail({ request: async (url) => { sent.push(url); } }, { to: 'a@b.nl', subject: 's', html: 'h', from: 'alerts@b.nl' });
+  assert.ok(sent[0].endsWith('/v1.0/users/alerts%40b.nl/sendMail'));
+});
+
 (async () => {
   for (const t of tests) {
     try { await t.fn(); passed++; console.log(`  ok  ${t.name}`); }

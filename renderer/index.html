@@ -332,11 +332,41 @@
       <div class="card">
         <h3 data-i18n="set_conn"></h3>
         <div class="row">
-          <div class="field grow"><label for="clientId" data-i18n="client_id"></label><input id="clientId" type="text" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000"></div>
+          <div class="field">
+            <span class="label" id="authModeLabel" data-i18n="auth_mode"></span>
+            <div class="segmented" role="radiogroup" aria-labelledby="authModeLabel">
+              <label><input type="radio" name="authmode" value="delegated"><span data-i18n="auth_delegated"></span></label>
+              <label><input type="radio" name="authmode" value="apponly"><span data-i18n="auth_apponly"></span></label>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field grow" id="clientIdField"><label for="clientId" data-i18n="client_id"></label><input id="clientId" type="text" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000"></div>
           <div class="field grow"><label for="tenantId" data-i18n="tenant_id"></label><input id="tenantId" type="text" spellcheck="false" placeholder="contoso.onmicrosoft.com"></div>
         </div>
-        <p class="hint" data-i18n="client_hint"></p>
-        <ol class="steps" id="regSteps"></ol>
+        <div id="delegatedBox">
+          <p class="hint" data-i18n="client_hint"></p>
+          <ol class="steps" id="regSteps"></ol>
+        </div>
+        <div id="appOnlyBox" hidden>
+          <p class="hint" data-i18n="apponly_hint"></p>
+          <div class="row">
+            <div class="field grow"><label for="appClientId" data-i18n="app_client_id"></label><input id="appClientId" type="text" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000"></div>
+          </div>
+          <div class="certbox">
+            <div class="certinfo" id="certInfo"></div>
+            <div class="row">
+              <button id="certGen" class="btn" type="button" data-i18n="cert_generate"></button>
+              <button id="certExport" class="btn" type="button" data-i18n="cert_export"></button>
+              <div class="field"><label for="certPw" data-i18n="cert_pfx_pw"></label><input id="certPw" type="password" autocomplete="off"></div>
+              <button id="certImport" class="btn" type="button" data-i18n="cert_import"></button>
+            </div>
+          </div>
+          <ol class="steps" id="appSteps"></ol>
+          <div class="row">
+            <div class="field grow"><label for="alEmailFrom" data-i18n="al_email_from"></label><input id="alEmailFrom" type="text" spellcheck="false" placeholder="it-alerts@contoso.com"></div>
+          </div>
+        </div>
         <p class="hint" id="account"></p>
       </div>
       <div class="card">

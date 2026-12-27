@@ -128,6 +128,29 @@ given users only. It prints the client ID and tenant ID.
 Then in the app: **Settings** > paste the **Application (client) ID** (and optionally the tenant
 ID or domain), enter the SharePoint URL at the top and click **Connect**.
 
+## App-only sign-in (certificate)
+
+Instead of your own account, the app can sign in as itself with a certificate (Settings >
+**Sign in as: App-only (certificate)**). There is no user session, so policies or problems that
+make SharePoint refuse a desktop app's user token don't apply, and automatic checks run without
+anyone signed in.
+
+1. In the app, **Create certificate** (RSA 2048, self-signed, valid for 2 years; the private key
+   stays on this device, encrypted with the system keychain) or **Import .pfx**, then
+   **Save certificate (.cer)**.
+2. Run in PowerShell 7:
+   ```powershell
+   ./scripts/New-AppOnlyRegistration.ps1 -TenantId contoso.onmicrosoft.com -CertificatePath ./Johnny-Bravo-SharePoint-Cost-Management.cer [-ClientId <existing app>] [-IncludeMail]
+   ```
+   It creates (or adds to) an app registration, uploads the certificate, adds the **application**
+   permissions SharePoint `Sites.FullControl.All` and Graph `Sites.Read.All`, `Reports.Read.All`,
+   `Group.Read.All` (and `Mail.Send` with `-IncludeMail`) and grants admin consent.
+3. Paste the client ID under Settings, enter the SharePoint URL and click **Connect**.
+
+These are tenant-wide rights: keep the certificate on managed devices. With `Mail.Send`, set the
+sending mailbox under Settings and limit the app to that mailbox with Exchange Online RBAC for
+Applications.
+
 ## Download and install
 
 Download from the [latest release](../../releases/latest):

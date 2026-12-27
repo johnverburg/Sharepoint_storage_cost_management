@@ -90,7 +90,7 @@ button, input, select { font: inherit; color: inherit; }
 .hint { margin: 0; font-size: 11px; color: var(--muted); }
 .hint.error { color: var(--down); }
 
-input[type="text"], input[type="search"] {
+input[type="text"], input[type="search"], input[type="password"] {
   height: 28px; padding: 0 9px; border-radius: 6px;
   border: 1px solid var(--line); background: var(--field);
   user-select: text; cursor: text; min-width: 0;
@@ -394,3 +394,11 @@ tr.unnamed-row:hover td { color: var(--text); }
 #libTable td.c-bin .btn { margin-left: 8px; }
 tr.child td { background: color-mix(in srgb, var(--line-soft) 45%, transparent); font-size: 12px; }
 tr.child td.child-name { padding-left: 40px; }
+
+/* app-only certificaat */
+.certbox { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.certinfo { font-size: 12px; margin-bottom: 8px; line-height: 1.6; }
+.certinfo code { font-family: var(--mono); font-size: 11px; user-select: text; }
+.certinfo .warn { color: var(--down); }
+[hidden] { display: none !important; }
+.certinfo { font-family: var(--font); }

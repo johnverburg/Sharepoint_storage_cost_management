@@ -1,7 +1,7 @@
 {
   "name": "johnny-bravo-sharepoint-cost-management",
   "productName": "Johnny Bravo SharePoint Cost Management",
-  "version": "1.1.7",
+  "version": "1.1.8",
   "description": "Manage SharePoint Online, OneDrive, Teams and Microsoft 365 Groups storage and costs",
   "main": "main.js",
   "author": "John",
@@ -15,7 +15,8 @@
     "dist:win:arm64": "electron-builder --win nsis portable --arm64 --publish never"
   },
   "dependencies": {
-    "@azure/msal-node": "^3.0.0"
+    "@azure/msal-node": "^3.0.0",
+    "node-forge": "^1.4.6"
   },
   "devDependencies": {
     "electron": "^44.0.0",
