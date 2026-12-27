@@ -481,10 +481,10 @@ function diagList(diag) {
       li.className = d.verdict && d.verdict !== 'denied' ? 'bad' : 'ok';
       li.querySelector('.ic').textContent = li.className === 'bad' ? '✕' : 'ℹ';
       li.querySelector('.m').textContent = !i ? (d.message || '–') : t('token_line', {
-        scopes: i.scopes.join(', ') || '–',
+        scopes: (i.appOnly ? i.roles : i.scopes).join(', ') || '–',
         roles: i.adminRoles === null ? t('token_roles_unknown') : i.adminRoles.join(', ') || t('token_no_role'),
         device: i.deviceId ? t('yes') : t('no'),
-        user: i.upn || '–',
+        user: i.upn || (i.appOnly ? 'app-only' + (i.appName ? ' (' + i.appName + ')' : '') : '–'),
       }) + (d.verdict ? ' — ' + t('verdict_' + d.verdict) : '');
       ul.appendChild(li);
       continue;
