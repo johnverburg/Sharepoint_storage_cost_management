@@ -323,7 +323,6 @@ window.I18N = {
     verdict_no_scope: "SharePoint-toestemming ontbreekt",
     verdict_denied: "toegang geweigerd",
     banner_title: "Geen toegang tot het SharePoint-beheercentrum ({n} sites zonder naam)",
-    banner_blocked: "Je token bevat de juiste rechten en beheerrol, maar SharePoint weigert elke aanroep van deze app met een kale \"403 FORBIDDEN\", terwijl Microsoft Graph wel werkt. Dat doet SharePoint bij een toegangsbeleid: Toegangsbeheer voor onbeheerde apparaten of netwerklocaties (SharePoint-beheercentrum > Beleid > Toegangsbeheer), of een Conditional Access-beleid met \"door app afgedwongen beperkingen\" of \"compliant apparaat vereist\". Een Mac die met Jamf wordt beheerd geldt voor Entra alleen als beheerd als Jamf Device Compliance is gekoppeld. Kijk in het Entra-aanmeldlogboek bij deze app welk beleid is toegepast, of gebruik de app op een apparaat dat aan het beleid voldoet.",
     banner_no_role: "Je aanmeldtoken bevat geen SharePoint-beheerder- of globale-beheerderrol. Gebruik je PIM, activeer de rol dan eerst, klik daarna op Afmelden en meld je opnieuw aan (een al uitgegeven token krijgt de rol er niet bij), en haal de opslag opnieuw op.",
     banner_no_scope: "Je token voor SharePoint bevat niet de toestemming AllSites.FullControl. Geef in de app-registratie beheerderstoestemming voor de SharePoint-machtiging AllSites.FullControl (of voer scripts/New-AppRegistration.ps1 opnieuw uit), meld je af en weer aan.",
     banner_denied: "SharePoint weigert de beheer-API voor dit account (\"Access denied\"), terwijl je token wel de rechten en beheerrol bevat. Controleer of het account niet onder een beperking valt (bijvoorbeeld Restricted Access Control), meld je af en weer aan, en kijk onder Gegevensbronnen voor de exacte melding.",
@@ -331,6 +330,10 @@ window.I18N = {
     site_403_onedrive: "geen toegang: maak jezelf beheerder van deze OneDrive",
     site_404: "site niet gevonden",
     site_404_onedrive: "OneDrive-URL klopt niet (naam van de gebruiker gewijzigd?)",
+    diag_probe: "Zelftest SharePoint-aanroep",
+    diag_probe_before: "Zelftest (voor de omschakeling)",
+    probe_adapted: "werkt; de app gebruikt nu “{way}”",
+    banner_blocked: "Je token bevat de juiste rechten en beheerrol, maar SharePoint weigert de aanroepen van deze app met een kale \"403 FORBIDDEN\", terwijl je browser wel werkt. De app heeft een zelftest gedaan met verschillende manieren van aanroepen; die staat onderaan bij Gegevensbronnen, met de uitleg die SharePoint meestuurt (x-ms-diagnostics). Werkt een van die manieren, dan schakelt de app er zelf naar over. Zo niet, kijk dan in het Entra-aanmeldlogboek bij deze app (tabblad Conditional Access) en plak de gegevens via Details kopiëren hier.",
   },
 
   en: {
@@ -655,7 +658,6 @@ window.I18N = {
     verdict_no_scope: "SharePoint consent missing",
     verdict_denied: "access denied",
     banner_title: "No access to the SharePoint admin centre ({n} sites without a name)",
-    banner_blocked: "Your token has the right permissions and admin role, but SharePoint refuses every call from this app with a bare \"403 FORBIDDEN\", while Microsoft Graph works. SharePoint does that when an access policy applies: access control for unmanaged devices or network locations (SharePoint admin centre > Policies > Access control), or a Conditional Access policy with \"app enforced restrictions\" or \"require compliant device\". A Mac managed with Jamf only counts as managed in Entra when Jamf device compliance is connected. Check the Entra sign-in log for this app to see which policy applied, or use the app on a device that meets the policy.",
     banner_no_role: "Your sign-in token has no SharePoint Administrator or Global Administrator role. If you use PIM, activate the role first, then click Sign out and sign in again (a token already issued does not get the role added), and fetch the storage again.",
     banner_no_scope: "Your SharePoint token does not include the AllSites.FullControl permission. Grant admin consent for the SharePoint permission AllSites.FullControl in the app registration (or run scripts/New-AppRegistration.ps1 again), then sign out and in.",
     banner_denied: "SharePoint refuses the admin API for this account (\"Access denied\"), although your token has the permissions and admin role. Check whether the account is under a restriction (for example Restricted Access Control), sign out and in again, and see Data sources for the exact message.",
@@ -663,6 +665,10 @@ window.I18N = {
     site_403_onedrive: "no access: make yourself admin of this OneDrive",
     site_404: "site not found",
     site_404_onedrive: "OneDrive URL not found (user name changed?)",
+    diag_probe: "SharePoint self-test",
+    diag_probe_before: "Self-test (before switching)",
+    probe_adapted: "works; the app now uses “{way}”",
+    banner_blocked: "Your token has the right permissions and admin role, but SharePoint refuses this app's calls with a bare \"403 FORBIDDEN\", while your browser works. The app ran a self-test with different ways of calling; it is listed under Data sources at the bottom, with the explanation SharePoint sends along (x-ms-diagnostics). If one of those ways works, the app switches to it by itself. If none does, check the Entra sign-in log for this app (Conditional Access tab) and paste the data from Copy details here.",
   },
 
   de: {
@@ -987,7 +993,6 @@ window.I18N = {
     verdict_no_scope: "SharePoint-Zustimmung fehlt",
     verdict_denied: "Zugriff verweigert",
     banner_title: "Kein Zugriff auf das SharePoint Admin Center ({n} Websites ohne Namen)",
-    banner_blocked: "Dein Token hat die richtigen Berechtigungen und die Administratorrolle, aber SharePoint lehnt jeden Aufruf dieser App mit einem bloßen „403 FORBIDDEN“ ab, während Microsoft Graph funktioniert. Das macht SharePoint, wenn eine Zugriffsrichtlinie greift: Zugriffssteuerung für nicht verwaltete Geräte oder Netzwerkstandorte (SharePoint Admin Center > Richtlinien > Zugriffssteuerung) oder eine Richtlinie für bedingten Zugriff mit „App-erzwungenen Einschränkungen“ oder „konformes Gerät erforderlich“. Ein mit Jamf verwalteter Mac gilt in Entra nur als verwaltet, wenn Jamf Device Compliance verbunden ist. Prüfe im Entra-Anmeldeprotokoll für diese App, welche Richtlinie angewendet wurde, oder nutze die App auf einem Gerät, das die Richtlinie erfüllt.",
     banner_no_role: "Dein Anmeldetoken enthält keine Rolle SharePoint-Administrator oder Globaler Administrator. Wenn du PIM nutzt, aktiviere die Rolle zuerst, klicke dann auf Abmelden und melde dich erneut an (ein bereits ausgestelltes Token erhält die Rolle nicht nachträglich) und rufe den Speicher erneut ab.",
     banner_no_scope: "Dein SharePoint-Token enthält die Berechtigung AllSites.FullControl nicht. Erteile in der App-Registrierung die Administratorzustimmung für die SharePoint-Berechtigung AllSites.FullControl (oder führe scripts/New-AppRegistration.ps1 erneut aus) und melde dich ab und wieder an.",
     banner_denied: "SharePoint verweigert die Admin-API für dieses Konto („Access denied“), obwohl dein Token die Berechtigungen und die Administratorrolle enthält. Prüfe, ob das Konto einer Einschränkung unterliegt (zum Beispiel Restricted Access Control), melde dich ab und wieder an und sieh unter Datenquellen die genaue Meldung.",
@@ -995,5 +1000,9 @@ window.I18N = {
     site_403_onedrive: "kein Zugriff: mache dich zum Administrator dieses OneDrive",
     site_404: "Website nicht gefunden",
     site_404_onedrive: "OneDrive-URL nicht gefunden (Benutzername geändert?)",
+    diag_probe: "SharePoint-Selbsttest",
+    diag_probe_before: "Selbsttest (vor dem Umschalten)",
+    probe_adapted: "funktioniert; die App verwendet jetzt „{way}“",
+    banner_blocked: "Dein Token hat die richtigen Berechtigungen und die Administratorrolle, aber SharePoint lehnt die Aufrufe dieser App mit einem bloßen „403 FORBIDDEN“ ab, während dein Browser funktioniert. Die App hat einen Selbsttest mit verschiedenen Aufrufarten durchgeführt; er steht unten unter Datenquellen, mit der Erklärung, die SharePoint mitsendet (x-ms-diagnostics). Funktioniert eine dieser Arten, schaltet die App selbst darauf um. Wenn nicht, prüfe das Entra-Anmeldeprotokoll für diese App (Registerkarte Bedingter Zugriff) und füge die Daten von Details kopieren hier ein.",
   },
 };

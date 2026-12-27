@@ -53,16 +53,73 @@ const protect = {
 };
 
 const fetchImpl = (url, opts) => net.fetch(url, opts);
+const APP_UA = () => `NONISV|JohnnyBravo|SPCostManagement/${app.getVersion()}`;
+
+// How SharePoint is called. The self-test (probeSharePoint) can switch these when SharePoint
+// refuses the default combination but accepts another one.
+const transport = { fetch: 'electron', scopes: 'default', ua: 'app' };
+
+function spScopes(url) {
+  const host = new URL(url).host.toLowerCase();
+  if (host === 'graph.microsoft.com') return null;
+  return transport.scopes === 'explicit' ? [`https://${host}/AllSites.FullControl`] : [`https://${host}/.default`];
+}
 
 function makeClient() {
   if (isDemo) return demo.createDemoClient();
   return createClient({
-    fetchImpl,
-    userAgent: `NONISV|JohnnyBravo|SPCostManagement/${app.getVersion()}`,
+    fetchImpl: (url, opts) => (transport.fetch === 'node' ? globalThis.fetch(url, opts) : net.fetch(url, opts)),
+    userAgent: () => (transport.ua === 'app' ? APP_UA() : 'Mozilla/5.0 JohnnyBravoSPCost'),
     // during automatic checks never open a browser: a missing sign-in just makes the check fail
-    getToken: (url, o) => auth.getToken(url, { ...o, interactive: !silentRun }),
+    getToken: (url, o) => auth.getToken(url, { ...o, scopes: (o && o.scopes) || spScopes(url), interactive: !silentRun }),
     log,
   });
+}
+
+/**
+ * Calls one simple SharePoint URL in several ways (network stack, token form, user agent) and
+ * reports what SharePoint answers to each, including its x-ms-diagnostics header. When the current
+ * way fails and another works, the app switches to that one.
+ */
+async function probeSharePoint(siteUrl) {
+  const target = `${siteUrl}/_api/web?$select=Title`;
+  const host = new URL(siteUrl).host;
+  const variants = [
+    { name: 'electron · .default · app UA', fetch: 'electron', scopes: 'default', ua: 'app' },
+    { name: 'electron · .default · plain UA', fetch: 'electron', scopes: 'default', ua: 'plain' },
+    { name: 'node · .default · plain UA', fetch: 'node', scopes: 'default', ua: 'plain' },
+    { name: 'node · AllSites.FullControl · plain UA', fetch: 'node', scopes: 'explicit', ua: 'plain' },
+    { name: 'electron · AllSites.FullControl · app UA', fetch: 'electron', scopes: 'explicit', ua: 'app' },
+  ];
+  const results = [];
+  for (const v of variants) {
+    const r = { name: v.name };
+    try {
+      const scopes = v.scopes === 'explicit' ? [`https://${host}/AllSites.FullControl`] : [`https://${host}/.default`];
+      const token = await auth.getToken(target, { scopes, interactive: false });
+      const info = tokenInfo(token);
+      r.aud = info && info.aud;
+      const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json;odata=nometadata', 'User-Agent': v.ua === 'app' ? APP_UA() : 'Mozilla/5.0 JohnnyBravoSPCost' };
+      const res = await (v.fetch === 'node' ? globalThis.fetch(target, { headers }) : net.fetch(target, { headers }));
+      r.status = res.status;
+      r.diagnostics = res.headers.get('x-ms-diagnostics') || res.headers.get('www-authenticate') || '';
+      r.requestId = res.headers.get('sprequestguid') || res.headers.get('request-id') || '';
+      const body = await res.text();
+      if (!res.ok) r.body = body.slice(0, 200);
+    } catch (err) {
+      r.error = String(err.message || err).slice(0, 200);
+    }
+    results.push({ ...r, variant: v });
+  }
+  const current = results.find((x) => x.variant.fetch === transport.fetch && x.variant.scopes === transport.scopes && x.variant.ua === transport.ua);
+  const working = results.find((x) => x.status === 200);
+  let adapted = null;
+  if (working && !(current && current.status === 200)) {
+    Object.assign(transport, { fetch: working.variant.fetch, scopes: working.variant.scopes, ua: working.variant.ua });
+    adapted = working.name;
+    try { store.write('transport.json', transport); } catch (_) {}
+  }
+  return { results: results.map(({ variant, ...x }) => x), adapted };
 }
 
 function settings() { return store.settings(); }
@@ -70,7 +127,8 @@ function settings() { return store.settings(); }
 function setupEngine() {
   engine = new Engine({
     client: makeClient(), settings, log,
-    inspectToken: isDemo ? null : async (url) => tokenInfo(await auth.getToken(url, { interactive: false })),
+    inspectToken: isDemo ? null : async (url) => tokenInfo(await auth.getToken(url, { interactive: false, scopes: spScopes(url) })),
+    probe: isDemo ? null : probeSharePoint,
   });
   engine.on('phase', (p) => send('inv:phase', p));
   engine.on('libs', (p) => send('libs:progress', p));
@@ -218,7 +276,14 @@ async function sendAlerts(inv, { force = false } = {}) {
 
 async function refreshInventory() {
   const res = await runOp('inventory', async (cancel) => {
-    const inv = await engine.refresh(tenant, { cancel });
+    let inv = await engine.refresh(tenant, { cancel });
+    const probe = (inv.diag || []).find((d) => d.id === 'probe');
+    if (probe && probe.adapted) {
+      // the self-test found a way SharePoint accepts: fetch everything again that way
+      const first = probe;
+      inv = await engine.refresh(tenant, { cancel });
+      inv.diag.push({ ...first, id: 'probe_before' });
+    }
     const history = isDemo ? demo.history(inv) : store.addHistory(inv.tenant, inv);
     let delivery = {};
     if (!isDemo) delivery = await sendAlerts(inv).catch((err) => ({ error: err.message }));
@@ -496,6 +561,7 @@ function migrateOldSettings() {
 app.whenReady().then(async () => {
   if (!process.env.JB_USERDATA) migrateOldSettings();
   store = new Store(app.getPath('userData'));
+  Object.assign(transport, store.read('transport.json', {}) || {});
   auth = new Auth({
     cacheFile: path.join(app.getPath('userData'), 'token-cache.bin'),
     protect,

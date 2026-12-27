@@ -442,7 +442,19 @@ function siteName(x) { return x.unnamed ? t(x.category === 'onedrive' ? 'conceal
 function diagList(diag) {
   const ul = document.createElement('ul');
   ul.className = 'diag';
+  const hasToken = (diag || []).some((x) => x.id === 'token' && x.info);
   for (const d of diag || []) {
+    if (d.id === 'probe' || d.id === 'probe_before') {
+      const li = document.createElement('li');
+      li.className = d.ok ? 'ok' : 'bad';
+      li.innerHTML = '<span class="ic"></span><span class="n"></span><span class="m"></span>';
+      li.querySelector('.ic').textContent = d.ok ? '✓' : '✕';
+      li.querySelector('.n').textContent = t(d.id === 'probe' ? 'diag_probe' : 'diag_probe_before');
+      const lines = (d.results || []).map((r) => `${r.name}: ${r.status ? 'HTTP ' + r.status : r.error || '?'}${r.diagnostics ? ' [' + r.diagnostics + ']' : ''}${r.body && r.status !== 200 ? ' ' + r.body.replace(/\s+/g, ' ').slice(0, 80) : ''}`);
+      li.querySelector('.m').textContent = (d.message || lines.join('  ·  ')) + (d.adapted ? '  →  ' + t('probe_adapted', { way: d.adapted }) : '');
+      ul.appendChild(li);
+      continue;
+    }
     const li = document.createElement('li');
     li.className = d.ok ? 'ok' : 'bad';
     li.innerHTML = '<span class="ic"></span><span class="n"></span><span class="m"></span>';
@@ -463,7 +475,7 @@ function diagList(diag) {
     }
     li.querySelector('.m').textContent = d.ok
       ? t('diag_count', { n: fmt(d.count || 0) })
-      : `${d.status ? 'HTTP ' + d.status + ' · ' : ''}${d.message || ''}${d.status === 401 || d.status === 403 ? ' — ' + t('diag_hint_' + (d.id.startsWith('admin') || d.id === 'quota' ? 'admin' : d.id.startsWith('report') ? 'reports' : 'graph')) : ''}`;
+      : `${d.status ? 'HTTP ' + d.status + ' · ' : ''}${d.message || ''}${(d.status === 401 || d.status === 403) && !hasToken && !/^\s*403 forbidden/i.test(d.message || '') ? ' — ' + t('diag_hint_' + (d.id.startsWith('admin') || d.id === 'quota' ? 'admin' : d.id.startsWith('report') ? 'reports' : 'graph')) : ''}`;
     ul.appendChild(li);
   }
   return ul;
